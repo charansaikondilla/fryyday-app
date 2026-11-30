@@ -73,7 +73,33 @@ another city), offline (when the device loses connection), plan-change notice, c
 report, help center, account controls. You can preview all of them from
 **Profile → Settings → Preview app states**.
 
-**One bottom menu everywhere:** Home | Discover | + Add Event | Inbox | Profile.
+**One bottom menu everywhere:** Home | Discover | + Add Event | Community | Inbox | Profile.
+
+### Community (Reddit-style)
+Open the **Community** tab.
+
+- **Communities** — anyone can create one (name, `c/address`, description, category, icon, color,
+  rules, and who can post: everyone or moderators only). Join / leave, featured and locked badges.
+- **Every post belongs to a community** — text, image or link posts with flair, Hot / New / Top
+  sorting, up/down votes, share links, edit and delete your own posts.
+- **Threaded comments** — reply to any comment, collapse threads, Best / New / Old sorting,
+  votes, edit and delete, OP / Mod / Admin badges.
+- **Feeds** — *For you* (communities you joined), *Popular* (everything), *Explore* (directory
+  with search and categories).
+- **Reporting** — anyone can report a post or comment with a reason; it lands in the mod queue.
+
+**Who can manage what**
+
+| Role | Who | Can do |
+| --- | --- | --- |
+| **Site owner** | The first account created on the device | Everything admins can, plus make / remove admins and reset community data |
+| **Admin** | Promoted by the owner | Moderate every community, feature / lock / delete communities, suspend accounts site-wide, remove all content from a user, see every report and the full audit log (**Community → shield icon** or **Settings → Admin console**) |
+| **Community owner** | Whoever created the community | Edit settings and rules, add / remove moderators, delete the community |
+| **Moderator** | Added by the community owner | Remove / restore / pin / lock / permanently delete posts and comments, handle the report queue, ban / unban members (**shield icon on the community → Mod tools**) |
+| **Member** | Everyone | Post, comment, vote, report, join communities |
+
+Community data is shared by every account on the device, so you can sign up a second account to
+see moderation from both sides. Every moderator and admin action is written to an audit log.
 
 ### Four home layouts
 All four home designs are built. Switch in **Settings → Appearance → Home layout**:
@@ -97,6 +123,7 @@ src/
   styles/                 tokens.css (dark/light colors), base.css, ui.css, screens.css
   context/
     StoreContext.jsx      all app data + actions (join, accept, chat, create, edit, cancel…)
+    CommunityContext.jsx  communities, posts, comments, votes, reports, roles + permission checks
     ThemeContext.jsx      dark / light / system with circular reveal animation
     ToastContext.jsx      dynamic-island notifications
     FrameContext.jsx      phone frame + status-bar tone

@@ -96,6 +96,18 @@ function all() {
   return Array.isArray(list) ? list : [];
 }
 
+/** Every account on this device, oldest first, with its saved display name (never passwords). */
+export function listAccounts() {
+  return all()
+    .filter((a) => a && typeof a.id === 'string')
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+    .map((a) => {
+      const saved = load(stateKeyFor(a.id), null);
+      const name = saved?.user?.name?.trim() || '';
+      return { id: a.id, phone: a.phone || '', createdAt: a.createdAt || 0, name };
+    });
+}
+
 export function findByPhone(phone) {
   return all().find((a) => a.phone === phone) || null;
 }

@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-export const TAB_PATHS = ['/home', '/discover', '/inbox', '/profile'];
+export const TAB_PATHS = ['/home', '/discover', '/community', '/inbox', '/profile'];
 
 /** Which transition a route uses when it is opened. */
 export function routeKind(pathname) {
   if (pathname === '/' || pathname === '/welcome') return 'fade';
   if (TAB_PATHS.includes(pathname)) return 'tab';
-  if (pathname === '/create') return 'modal';
+  if (pathname === '/create' || pathname === '/submit' || pathname === '/communities/new' || /^\/c\/[^/]+\/submit$/.test(pathname)) return 'modal';
   if (/^\/plan\/[^/]+\/published$/.test(pathname)) return 'zoom';
   return 'push';
 }

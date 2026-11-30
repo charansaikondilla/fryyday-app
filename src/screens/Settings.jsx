@@ -25,6 +25,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { getPerson, useStore } from '../context/StoreContext';
+import { useCommunity } from '../context/CommunityContext';
 import { originFromEvent, useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { useNav } from '../lib/nav';
@@ -55,6 +56,7 @@ export function Settings() {
   const nav = useNav();
   const toast = useToast();
   const { state, logout, resetDemo } = useStore();
+  const community = useCommunity();
   const { pref } = useTheme();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [statesOpen, setStatesOpen] = useState(false);
@@ -68,6 +70,10 @@ export function Settings() {
           Settings
         </motion.h1>
         <div className="list">
+          {community.isAdmin && (
+            <Row icon={ShieldCheck} label="Admin console" sub={community.isOwner ? 'Site owner · manage everything' : 'Site admin'} onClick={() => nav.go('/admin')} />
+          )}
+          <Row icon={UsersRound} label="My communities" onClick={() => nav.go('/community')} />
           <Row icon={UserRound} label="Edit profile" onClick={() => nav.go('/profile/edit')} />
           <Row icon={Paintbrush} label="Appearance" value={appearance} onClick={() => nav.go('/settings/appearance')} />
           <Row icon={Bell} label="Notifications" onClick={() => nav.go('/settings/notifications')} />

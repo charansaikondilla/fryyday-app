@@ -4,6 +4,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation, useNavigationType } f
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { setupPath, StoreProvider, useStore } from './context/StoreContext';
+import { CommunityProvider } from './context/CommunityContext';
 import DeviceFrame from './components/DeviceFrame';
 import TabBar from './components/TabBar';
 import OfflineOverlay from './components/OfflineOverlay';
@@ -33,6 +34,13 @@ import AccountControls from './screens/AccountControls';
 import { EditPlan, PlanChange } from './screens/EditPlan';
 import { InviteFriends, Friends } from './screens/Friends';
 import PersonProfile from './screens/PersonProfile';
+import Communities from './screens/Communities';
+import CommunityPage from './screens/CommunityPage';
+import CommunityForm from './screens/CommunityForm';
+import CreatePost from './screens/CreatePost';
+import PostPage from './screens/PostPage';
+import ModTools from './screens/ModTools';
+import AdminConsole from './screens/AdminConsole';
 
 /* --------------------------------------------------------------------------
    Page transitions (iOS-style push / modal / fade / tab cross-fade)
@@ -164,6 +172,15 @@ function AppRoutes({ location }) {
       <Route path="/settings/notifications" element={authed(<NotificationSettings />)} />
       <Route path="/settings/blocked" element={authed(<BlockedAccounts />)} />
       <Route path="/settings/account" element={authed(<AccountControls />)} />
+      <Route path="/community" element={authed(<Communities />)} />
+      <Route path="/communities/new" element={authed(<CommunityForm mode="create" />)} />
+      <Route path="/submit" element={authed(<CreatePost />)} />
+      <Route path="/c/:slug" element={authed(<CommunityPage />)} />
+      <Route path="/c/:slug/submit" element={authed(<CreatePost />)} />
+      <Route path="/c/:slug/settings" element={authed(<CommunityForm mode="edit" />)} />
+      <Route path="/c/:slug/mod" element={authed(<ModTools />)} />
+      <Route path="/c/:slug/post/:postId" element={authed(<PostPage />)} />
+      <Route path="/admin" element={authed(<AdminConsole />)} />
       <Route path="/legal/:doc" element={<Legal />} />
       <Route path="/report" element={authed(<Report />)} />
       <Route path="/help" element={authed(<HelpCenter />)} />
@@ -225,9 +242,11 @@ export default function App() {
       <HashRouter>
         <ToastProvider>
           <StoreProvider>
-            <DeviceFrame>
-              <AppShell />
-            </DeviceFrame>
+            <CommunityProvider>
+              <DeviceFrame>
+                <AppShell />
+              </DeviceFrame>
+            </CommunityProvider>
           </StoreProvider>
         </ToastProvider>
       </HashRouter>

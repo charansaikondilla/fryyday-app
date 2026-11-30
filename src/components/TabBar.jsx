@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { House, Mail, Plus, Search, UserRound } from 'lucide-react';
+import { House, Mail, MessagesSquare, Plus, Search, UserRound } from 'lucide-react';
 import { inboxBadge, useStore } from '../context/StoreContext';
 import { cx, haptic } from '../lib/utils';
 
@@ -8,11 +8,12 @@ const TABS = [
   { to: '/home', label: 'Home', Icon: House },
   { to: '/discover', label: 'Discover', Icon: Search },
   { fab: true, to: '/create', label: 'Add event' },
+  { to: '/community', label: 'Community', Icon: MessagesSquare },
   { to: '/inbox', label: 'Inbox', Icon: Mail, badge: true },
   { to: '/profile', label: 'Profile', Icon: UserRound },
 ];
 
-/** One bottom menu across the app: Home | Discover | + Add Event | Inbox | Profile */
+/** One bottom menu across the app: Home | Discover | + Add Event | Community | Inbox | Profile */
 export default function TabBar() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
