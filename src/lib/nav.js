@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-export const TAB_PATHS = ['/home', '/discover', '/community', '/inbox', '/profile'];
+export const TAB_PATHS = ['/home', '/discover', '/community', '/profile'];
 
 /** Which transition a route uses when it is opened. */
 export function routeKind(pathname) {

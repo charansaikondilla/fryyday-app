@@ -6,6 +6,7 @@ import {
   Ban,
   Check,
   ChevronDown,
+  Clock3,
   Crown,
   Ellipsis,
   Flag,
@@ -21,10 +22,12 @@ import {
   ShieldCheck,
   Trash2,
   Undo2,
+  UserCheck,
+  UserPlus,
 } from 'lucide-react';
 import { useCommunity } from '../context/CommunityContext';
 import { useToast } from '../context/ToastContext';
-import { COMMENT_MAX, domainOf, formatCount, REMOVE_REASONS, REPORT_REASONS, score, BODY_MAX } from '../lib/community';
+import { COMMENT_MAX, domainOf, formatCount, formatScore, REMOVE_REASONS, REPORT_REASONS, BODY_MAX, voteTally } from '../lib/community';
 import { timeAgo } from '../lib/dates';
 import { useNav } from '../lib/nav';
 import { cx, shareOrCopy } from '../lib/utils';
@@ -36,9 +39,46 @@ import { Avatar, Radio, Sheet } from './ui';
 
 export function CommunityIcon({ community, size = 40 }) {
   return (
-    <span className="cm-icon" style={{ width: size, height: size, fontSize: Math.round(size * 0.5), '--cm-color': community?.color || 'var(--accent)' }} aria-hidden="true">
-      {community?.emoji || '💬'}
+    <span className={cx('cm-icon', community?.icon && 'has-img')} style={{ width: size, height: size, fontSize: Math.round(size * 0.5), '--cm-color': community?.color || 'var(--accent)' }} aria-hidden="true">
+      {community?.icon ? <img src={community.icon} alt="" draggable={false} /> : community?.emoji || '💬'}
     </span>
+  );
+}
+
+/** A post flair, in the color the community picked for it. */
+export function FlairTag({ community, text }) {
+  if (!text) return null;
+  const color = community?.flairs?.find((f) => f.text === text)?.color;
+  return (
+    <span className={cx('flair', color && 'has-color')} style={color ? { '--flair': color } : undefined}>
+      {text}
+    </span>
+  );
+}
+
+/** Join / Joined / Request to join / Requested — handles public and private communities. */
+export function JoinButton({ community, size = 'md', className, compact = false }) {
+  const cm = useCommunity();
+  if (!community) return null;
+  const joined = cm.isMember(community);
+  const requested = cm.hasRequested(community);
+  const priv = community.type === 'private' && !cm.isMod(community);
+  const label = joined ? 'Joined' : requested ? 'Requested' : priv ? (compact ? 'Ask' : 'Request to join') : 'Join';
+  const Icon = joined ? UserCheck : requested ? Clock3 : UserPlus;
+  const onClick = (e) => {
+    e.stopPropagation();
+    const res = cm.toggleJoin(community.id);
+    if (!res.ok) return cm.run(res);
+    if (res.requested) return cm.run(res, { title: 'Request sent', body: `The moderators of c/${community.slug} will review it.`, icon: 'check' });
+    if (res.cancelled) return cm.run(res, 'Join request cancelled');
+    if (res.joined) return cm.run(res, { title: `Welcome to c/${community.slug}!`, body: res.welcome || 'Posts from this community now show in your feed.', icon: 'check' });
+    return cm.run(res, `Left c/${community.slug}`);
+  };
+  return (
+    <button type="button" className={cx('btn', `btn-${size}`, joined || requested ? 'btn-outline' : 'btn-primary', className)} onClick={onClick} aria-pressed={joined}>
+      {size !== 'xs' && <Icon size={17} strokeWidth={2.4} />}
+      {label}
+    </button>
   );
 }
 
@@ -72,25 +112,70 @@ export function useRoleOf() {
   };
 }
 
-export function VotePill({ item, kind, size = 'md' }) {
+/**
+ * Up / down voting. Each person's vote counts exactly +1 (up) or −1 (down); tapping the same
+ * arrow again takes the vote back. The number shown is the total: upvotes minus downvotes.
+ */
+export function VotePill({ item, kind, size = 'md', detailed = false }) {
   const { me, vote, run } = useCommunity();
-  const s = score(item);
+  const [pops, setPops] = useState([]);
+  const { up, down, score: s } = voteTally(item);
   const mine = me ? item.votes[me] : undefined;
   const icon = size === 'sm' ? 17 : 20;
   const press = (dir) => (e) => {
     e.stopPropagation();
-    run(vote(kind, item.id, dir));
+    const undo = mine === dir;
+    if (!run(vote(kind, item.id, dir))) return;
+    const pop = { id: `${Date.now()}-${Math.random()}`, text: undo ? (dir === 1 ? '−1' : '+1') : dir === 1 ? '+1' : '−1', dir: undo ? -dir : dir };
+    setPops((list) => [...list.slice(-2), pop]);
+    setTimeout(() => setPops((list) => list.filter((p) => p.id !== pop.id)), 900);
   };
   return (
-    <div className={cx('cvote', `cvote-${size}`, mine === 1 && 'is-up', mine === -1 && 'is-down')} role="group" aria-label={`${s} points`} onClick={(e) => e.stopPropagation()}>
-      <motion.button type="button" whileTap={{ scale: 0.75 }} className="cvote-btn up" aria-label="Upvote" aria-pressed={mine === 1} onClick={press(1)}>
-        <ArrowBigUp size={icon} strokeWidth={2.2} fill={mine === 1 ? 'currentColor' : 'none'} />
-      </motion.button>
-      <span className="cvote-n">{formatCount(s)}</span>
-      <motion.button type="button" whileTap={{ scale: 0.75 }} className="cvote-btn down" aria-label="Downvote" aria-pressed={mine === -1} onClick={press(-1)}>
-        <ArrowBigDown size={icon} strokeWidth={2.2} fill={mine === -1 ? 'currentColor' : 'none'} />
-      </motion.button>
+    <div className="cvote-wrap" onClick={(e) => e.stopPropagation()}>
+      <div
+        className={cx('cvote', `cvote-${size}`, mine === 1 && 'is-up', mine === -1 && 'is-down')}
+        role="group"
+        aria-label={`Score ${formatScore(s)}: ${up} upvote${up === 1 ? '' : 's'}, ${down} downvote${down === 1 ? '' : 's'}`}
+      >
+        <motion.button type="button" whileTap={{ scale: 0.75 }} className="cvote-btn up" aria-label={mine === 1 ? 'Remove your upvote' : 'Upvote (+1)'} aria-pressed={mine === 1} onClick={press(1)}>
+          <ArrowBigUp size={icon} strokeWidth={2.2} fill={mine === 1 ? 'currentColor' : 'none'} />
+        </motion.button>
+        <motion.span key={s} className={cx('cvote-n', s > 0 && 'is-pos', s < 0 && 'is-neg')} initial={{ y: -6, opacity: 0.2 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.18 }}>
+          {formatScore(s)}
+        </motion.span>
+        <motion.button type="button" whileTap={{ scale: 0.75 }} className="cvote-btn down" aria-label={mine === -1 ? 'Remove your downvote' : 'Downvote (−1)'} aria-pressed={mine === -1} onClick={press(-1)}>
+          <ArrowBigDown size={icon} strokeWidth={2.2} fill={mine === -1 ? 'currentColor' : 'none'} />
+        </motion.button>
+        <AnimatePresence>
+          {pops.map((p) => (
+            <motion.span
+              key={p.id}
+              className={cx('cvote-pop', p.dir === 1 && 'is-up', p.dir === -1 && 'is-down')}
+              initial={{ opacity: 0, y: 0, scale: 0.7 }}
+              animate={{ opacity: 1, y: -26, scale: 1 }}
+              exit={{ opacity: 0, y: -36 }}
+              transition={{ duration: 0.45 }}
+              aria-hidden="true"
+            >
+              {p.text}
+            </motion.span>
+          ))}
+        </AnimatePresence>
+      </div>
+      {detailed && <VoteTally item={item} />}
     </div>
+  );
+}
+
+/** "▲ 11 up  ▼ 1 down  92% upvoted" */
+export function VoteTally({ item, className }) {
+  const { up, down } = voteTally(item);
+  return (
+    <span className={cx('cvote-tally t-cap', className)}>
+      <span className="is-up">▲ {up} up</span>
+      <span className="is-down">▼ {down} down</span>
+      {up + down > 0 && <span>{Math.round((up / (up + down)) * 100)}% upvoted</span>}
+    </span>
   );
 }
 
@@ -271,6 +356,12 @@ export function PostActions({ post, community, onDeleted, className }) {
       sub: 'Moderator',
       onClick: () => cm.run(cm.modPost(post.id, 'lock'), post.locked ? 'Comments unlocked' : 'Comments locked'),
     },
+    mod && post.pending && !post.removed && !post.deleted && {
+      icon: Check,
+      label: 'Approve post',
+      sub: 'Publish it to the community',
+      onClick: () => cm.run(cm.modPost(post.id, 'approve'), 'Post approved and published'),
+    },
     mod && post.reports.length > 0 && !post.removed && {
       icon: Check,
       label: `Approve (dismiss ${post.reports.length} report${post.reports.length > 1 ? 's' : ''})`,
@@ -433,12 +524,17 @@ export function PostCard({ post, showCommunity = true, index = 0 }) {
           </span>
         )}
         {post.removed && <span className="flag-pill is-danger">Removed by mods</span>}
+        {post.pending && !post.removed && (
+          <span className="flag-pill is-warn">
+            <Clock3 size={12} strokeWidth={2.6} /> Waiting for approval
+          </span>
+        )}
         {mod && post.reports.length > 0 && !post.removed && (
           <span className="flag-pill is-danger">
             <Flag size={12} strokeWidth={2.6} /> {post.reports.length} report{post.reports.length > 1 ? 's' : ''}
           </span>
         )}
-        {post.flair && <span className="flair">{post.flair}</span>}
+        <FlairTag community={community} text={post.flair} />
       </div>
 
       <h3 className="post-title">{hiddenForMe ? '[removed]' : post.title}</h3>

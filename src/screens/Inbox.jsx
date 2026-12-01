@@ -9,9 +9,8 @@ import { useNav } from '../lib/nav';
 import { fadeUp, stagger } from '../lib/motion';
 import { cx, firstName } from '../lib/utils';
 import Logo from '../components/Logo';
-import { Screen } from '../components/Screen';
-import { ActivityIcon, Avatar, Img, LocationButton, Segmented } from '../components/ui';
-import { CitySheet } from '../components/Sheets';
+import { Screen, TopBar } from '../components/Screen';
+import { ActivityIcon, Avatar, Img, Segmented } from '../components/ui';
 
 const RequestCard = forwardRef(function RequestCard({ r }, ref) {
   const { state, respondRequest } = useStore();
@@ -154,7 +153,6 @@ export default function Inbox() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'chats' ? 'chats' : 'requests';
   const [box, setBox] = useState('received');
-  const [cityOpen, setCityOpen] = useState(false);
 
   const received = state.requests.filter((r) => r.dir === 'in' && r.status === 'pending');
   const sent = state.requests.filter((r) => r.dir === 'out');
@@ -163,14 +161,10 @@ export default function Inbox() {
 
   return (
     <Screen
-      tabs
       header={
         <div className="discover-head">
-          <div className="row between">
-            <Logo size={26} />
-            <LocationButton city={state.user.city} onClick={() => setCityOpen(true)} />
-          </div>
-          <h1 className="t-display mt-8">Inbox</h1>
+          <TopBar back backTo="/home" center={<Logo size={22} />} />
+          <h1 className="t-display mt-4">Inbox</h1>
         </div>
       }
     >
@@ -255,7 +249,6 @@ export default function Inbox() {
           </motion.div>
         )}
       </AnimatePresence>
-      <CitySheet open={cityOpen} onClose={() => setCityOpen(false)} />
     </Screen>
   );
 }

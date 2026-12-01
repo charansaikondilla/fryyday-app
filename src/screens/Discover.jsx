@@ -9,6 +9,7 @@ import { useNav } from '../lib/nav';
 import { fadeUp, stagger } from '../lib/motion';
 import { cx } from '../lib/utils';
 import Logo from '../components/Logo';
+import InboxButton from '../components/InboxButton';
 import { Screen } from '../components/Screen';
 import { Chip, Img, LocationButton, Radio, Segmented, Sheet } from '../components/ui';
 import { PlanHeroCard } from '../components/PlanCards';
@@ -106,7 +107,10 @@ export default function Discover() {
     <div className="discover-head">
       <div className="row between">
         <Logo size={26} />
-        <LocationButton city={state.user.city} onClick={() => setCityOpen(true)} />
+        <div className="row gap-6">
+          <LocationButton city={state.user.city} onClick={() => setCityOpen(true)} />
+          <InboxButton />
+        </div>
       </div>
       <div className="row between mt-8" style={{ alignItems: 'flex-end' }}>
         <AnimatePresence mode="wait" initial={false}>

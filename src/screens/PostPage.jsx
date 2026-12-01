@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useParams } from 'react-router-dom';
-import { Flag, Link2, Lock, MessageSquare, Pin, Share2 } from 'lucide-react';
+import { Clock3, Flag, Link2, Lock, MessageSquare, Pin, Share2 } from 'lucide-react';
 import { useCommunity } from '../context/CommunityContext';
 import { useToast } from '../context/ToastContext';
 import { domainOf, formatCount, sortComments } from '../lib/community';
@@ -10,7 +10,7 @@ import { useNav } from '../lib/nav';
 import { cx, shareOrCopy } from '../lib/utils';
 import { Screen, TopBar } from '../components/Screen';
 import { Avatar, Segmented } from '../components/ui';
-import { CommentComposer, CommentNode, CommunityIcon, EmptyState, PostActions, RoleBadge, useRoleOf, VotePill } from '../components/CommunityUI';
+import { CommentComposer, CommentNode, CommunityIcon, EmptyState, FlairTag, JoinButton, PostActions, RoleBadge, useRoleOf, VotePill, VoteTally } from '../components/CommunityUI';
 
 export default function PostPage() {
   const { slug, postId } = useParams();
@@ -18,9 +18,9 @@ export default function PostPage() {
   const nav = useNav();
   const toast = useToast();
   const roleOf = useRoleOf();
-  const [sort, setSort] = useState('best');
   const post = cm.data.posts[postId] || null;
   const community = post ? cm.data.communities[post.communityId] : cm.communityBySlug(slug);
+  const [sort, setSort] = useState(community?.commentSort || 'best');
   const comments = post ? cm.commentsByPost[post.id] || [] : [];
 
   const childrenOf = useMemo(() => {
@@ -45,13 +45,27 @@ export default function PostPage() {
     );
   }
 
+  if (!cm.canView(community) || (post.pending && !cm.isMod(community) && post.authorId !== cm.me)) {
+    const priv = !cm.canView(community);
+    return (
+      <Screen header={<TopBar back backTo={`/c/${community.slug}`} title={`c/${community.slug}`} />}>
+        <EmptyState
+          icon={priv ? Lock : Clock3}
+          title={priv ? 'This post is in a private community' : 'Waiting for approval'}
+          body={priv ? `Only members of c/${community.slug} can read it. Ask to join and a moderator will review your request.` : 'A moderator needs to approve this post before others can see it.'}
+          action={priv ? <JoinButton community={community} className="mt-16" /> : null}
+        />
+      </Screen>
+    );
+  }
+
   const mod = cm.isMod(community);
   const author = cm.person(post.authorId);
   const hidden = post.removed && !mod && post.authorId !== cm.me;
   const block = cm.commentBlock(post);
   const sortList = (list) => sortComments(list, sort);
   const top = sortList(childrenOf.root || []);
-  const joined = community.members.includes(cm.me);
+  const joined = cm.isMember(community);
 
   return (
     <Screen
@@ -83,11 +97,7 @@ export default function PostPage() {
             </span>
           </div>
           <span className="grow" />
-          {!joined && (
-            <button type="button" className="btn btn-primary btn-xs" onClick={() => cm.run(cm.toggleJoin(community.id), `Joined c/${community.slug}`)}>
-              Join
-            </button>
-          )}
+          {!joined && <JoinButton community={community} size="xs" compact />}
         </div>
 
         <div className="post-flags mt-12">
@@ -101,8 +111,15 @@ export default function PostPage() {
               <Lock size={12} strokeWidth={2.6} /> Comments locked
             </span>
           )}
-          {post.flair && <span className="flair">{post.flair}</span>}
+          <FlairTag community={community} text={post.flair} />
         </div>
+
+        {post.pending && !post.removed && (
+          <div className="note is-warn mt-12">
+            <Clock3 size={18} />
+            <span>{mod ? 'This post is waiting for approval. Approve it from the ⋯ menu or Mod tools.' : 'Waiting for a moderator to approve it. Only you and the moderators can see it for now.'}</span>
+          </div>
+        )}
 
         <h1 className="post-full-title">{hidden ? '[removed]' : post.title}</h1>
 
@@ -161,6 +178,7 @@ export default function PostPage() {
             <Share2 size={17} strokeWidth={2.2} /> Share
           </button>
         </div>
+        <VoteTally item={post} className="mt-8" />
       </motion.article>
 
       <section className="mt-20">

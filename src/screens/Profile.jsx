@@ -9,6 +9,7 @@ import { useNav } from '../lib/nav';
 import { fadeUp, pop, stagger } from '../lib/motion';
 import { cx, resizeImageFile } from '../lib/utils';
 import Logo from '../components/Logo';
+import InboxButton from '../components/InboxButton';
 import { Screen, TopBar } from '../components/Screen';
 import { Avatar, Segmented } from '../components/ui';
 import { PlanRow } from '../components/PlanCards';
@@ -34,9 +35,12 @@ export function Profile() {
         <TopBar
           left={<Logo size={26} />}
           right={
-            <motion.button type="button" className="icon-btn" aria-label="Settings" onClick={() => nav.go('/settings')} whileTap={{ rotate: 60, scale: 0.9 }}>
-              <Settings size={24} strokeWidth={2.1} />
-            </motion.button>
+            <div className="row gap-6">
+              <InboxButton />
+              <motion.button type="button" className="icon-btn" aria-label="Settings" onClick={() => nav.go('/settings')} whileTap={{ rotate: 60, scale: 0.9 }}>
+                <Settings size={24} strokeWidth={2.1} />
+              </motion.button>
+            </div>
           }
         />
       }

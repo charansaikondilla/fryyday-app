@@ -9,6 +9,7 @@ import { useNav } from '../lib/nav';
 import { fadeUp, pop, stagger } from '../lib/motion';
 import { cx, firstName } from '../lib/utils';
 import Logo, { YYMark } from '../components/Logo';
+import InboxButton from '../components/InboxButton';
 import { Screen } from '../components/Screen';
 import { Avatar, Img, LocationButton, Segmented, ActivityIcon } from '../components/ui';
 import { PlanNearbyRow, PlanPhotoCard, PlanRow } from '../components/PlanCards';
@@ -45,6 +46,7 @@ function HomeHeader({ stacked = false }) {
         <Logo size={27} />
         <div className="row gap-6">
           {!stacked && <LocationButton city={state.user.city} onClick={() => setCityOpen(true)} boxed />}
+          <InboxButton />
           <Bellbutton />
         </div>
       </div>

@@ -6,18 +6,28 @@ import { uid } from '../lib/utils';
 import {
   BODY_MAX,
   CATEGORIES,
+  COLORS,
   COMMENT_MAX,
   COMMUNITY_KEY,
   createCommunitySeed,
+  DESC_MAX,
+  DESC_MIN,
+  FLAIR_MAX,
+  GUIDELINES_MAX,
   linkProblem,
+  LOCATION_MAX,
+  MAX_FLAIRS,
   MAX_PINS,
   MAX_RULES,
   NAME_MAX,
   NAME_MIN,
   normalizeCommunityState,
+  POST_KINDS,
   slugProblem,
   TITLE_MAX,
   TITLE_MIN,
+  WELCOME_MAX,
+  withCommunityDefaults,
 } from '../lib/community';
 import { useStore } from './StoreContext';
 import { useToast } from './ToastContext';
@@ -134,6 +144,22 @@ export function CommunityProvider({ children }) {
 
   const isMod = useCallback((c) => !!c && loggedIn && (isAdmin || c.mods.includes(me)), [loggedIn, isAdmin, me]);
   const isBanned = useCallback((c, id = me) => !!c && bannedIn(c, id), [me]);
+  const isMember = useCallback((c, id = me) => !!c && !!id && c.members.includes(id), [me]);
+  const hasRequested = useCallback((c, id = me) => !!c && !!id && c.requests.some((r) => r.userId === id), [me]);
+
+  /** Private communities show their posts only to members, moderators and admins. */
+  const canView = useCallback((c) => !!c && (c.type !== 'private' || isMod(c) || c.members.includes(me)), [isMod, me]);
+
+  /** Whether the current viewer may see a post in feeds and lists. */
+  const canSeePost = useCallback(
+    (p) => {
+      const c = p && data.communities[p.communityId];
+      if (!c || p.deleted || !canView(c)) return false;
+      if (p.removed || p.pending) return isMod(c) || p.authorId === me;
+      return true;
+    },
+    [data.communities, canView, isMod, me],
+  );
 
   /** '' when allowed, otherwise the reason. */
   const postBlock = useCallback(
@@ -143,7 +169,9 @@ export function CommunityProvider({ children }) {
       if (siteBan) return 'Your account is suspended from posting.';
       if (bannedIn(c, me)) return `You’re banned from c/${c.slug}.`;
       if (c.locked && !isAdmin) return 'This community is locked by the admins.';
-      if (c.type === 'restricted' && !isMod(c)) return 'Only moderators can post in this community.';
+      if (isMod(c)) return '';
+      if (c.type === 'private' && !c.members.includes(me)) return `Join c/${c.slug} to post. It’s a private community.`;
+      if (c.type === 'restricted' && !c.approved.includes(me)) return 'Only moderators and approved members can post here.';
       return '';
     },
     [loggedIn, siteBan, me, isAdmin, isMod],
@@ -156,12 +184,14 @@ export function CommunityProvider({ children }) {
       if (!loggedIn) return 'Log in to comment.';
       if (siteBan) return 'Your account is suspended from commenting.';
       if (bannedIn(c, me)) return `You’re banned from c/${c.slug}.`;
+      if (!canView(c)) return `Join c/${c.slug} to comment. It’s a private community.`;
       if (post.deleted) return 'This post was deleted.';
       if (post.removed && !isMod(c)) return 'This post was removed by the moderators.';
+      if (post.pending && !isMod(c)) return 'Comments open once a moderator approves this post.';
       if ((post.locked || c.locked) && !isMod(c)) return 'Comments are locked.';
       return '';
     },
-    [data.communities, loggedIn, siteBan, me, isMod],
+    [data.communities, loggedIn, siteBan, me, isMod, canView],
   );
 
   /* ---------- derived ---------- */
@@ -188,11 +218,49 @@ export function CommunityProvider({ children }) {
     const name = String(f.name || '').trim();
     if (name.length < NAME_MIN) return `Name needs at least ${NAME_MIN} characters.`;
     if (name.length > NAME_MAX) return `Name must be ${NAME_MAX} characters or fewer.`;
-    if (String(f.description || '').trim().length < 10) return 'Add a short description (at least 10 characters).';
-    if (String(f.description || '').length > 500) return 'Description must be 500 characters or fewer.';
+    if (String(f.description || '').trim().length < DESC_MIN) return `Add a short description (at least ${DESC_MIN} characters).`;
+    if (String(f.description || '').length > DESC_MAX) return `Description must be ${DESC_MAX} characters or fewer.`;
     if (!CATEGORIES.includes(f.category)) return 'Pick a category.';
+    if (String(f.location || '').length > LOCATION_MAX) return `Location must be ${LOCATION_MAX} characters or fewer.`;
+    if (String(f.guidelines || '').length > GUIDELINES_MAX) return `Posting guidelines must be ${GUIDELINES_MAX} characters or fewer.`;
+    if (String(f.welcome || '').length > WELCOME_MAX) return `The welcome message must be ${WELCOME_MAX} characters or fewer.`;
+    const kinds = f.postTypes || {};
+    if (!POST_KINDS.some((k) => kinds[k])) return 'Allow at least one kind of post (text, image or link).';
+    const flairs = cleanFlairs(f.flairs);
+    if (f.requireFlair && !flairs.length) return 'Add at least one post flair, or turn off “Require a flair”.';
+    const names = flairs.map((x) => x.text.toLowerCase());
+    if (new Set(names).size !== names.length) return 'Two flairs have the same name.';
+    for (const img of [f.icon, f.banner]) if (img && !(typeof img === 'string' && img.startsWith('data:image/'))) return 'That image could not be used. Try another one.';
     return '';
   };
+
+  const cleanFlairs = (list) =>
+    (Array.isArray(list) ? list : [])
+      .map((x) => ({ text: String(x?.text || '').trim().slice(0, FLAIR_MAX), color: COLORS.includes(x?.color) || /^#[0-9a-f]{6}$/i.test(x?.color || '') ? x.color : '#9aa0a6' }))
+      .filter((x) => x.text)
+      .slice(0, MAX_FLAIRS);
+
+  /** Every editable setting, cleaned up. */
+  const settingsFrom = (f, prev = {}) => ({
+    name: f.name.trim(),
+    description: f.description.trim(),
+    category: f.category,
+    location: String(f.location || '').trim(),
+    emoji: f.emoji || prev.emoji || '💬',
+    color: f.color || prev.color || '#eaff00',
+    icon: f.icon || null,
+    banner: f.banner || null,
+    type: ['public', 'restricted', 'private'].includes(f.type) ? f.type : 'public',
+    nsfw: !!f.nsfw,
+    postTypes: { text: !!f.postTypes?.text, image: !!f.postTypes?.image, link: !!f.postTypes?.link },
+    flairs: cleanFlairs(f.flairs),
+    requireFlair: !!f.requireFlair,
+    approvePosts: !!f.approvePosts,
+    commentSort: ['best', 'new', 'old'].includes(f.commentSort) ? f.commentSort : 'best',
+    guidelines: String(f.guidelines || '').trim(),
+    welcome: String(f.welcome || '').trim(),
+    rules: cleanRules(f.rules),
+  });
 
   const createCommunity = useCallback(
     (f) => {
@@ -202,25 +270,21 @@ export function CommunityProvider({ children }) {
       if (problem) return fail(problem);
       const id = uid('cm');
       return mutate((d) => {
-        d.communities[id] = {
+        d.communities[id] = withCommunityDefaults({
           id,
           slug: f.slug,
-          name: f.name.trim(),
-          description: f.description.trim(),
-          category: f.category,
-          emoji: f.emoji || '💬',
-          color: f.color || '#eaff00',
-          type: f.type === 'restricted' ? 'restricted' : 'public',
-          rules: cleanRules(f.rules),
+          ...settingsFrom(f),
           createdBy: me,
           createdAt: Date.now(),
           mods: [me],
           members: [me],
           baseMembers: 0,
           banned: [],
+          approved: [],
+          requests: [],
           featured: false,
           locked: false,
-        };
+        });
         logTo(d, 'Created community', `c/${f.slug}`);
         return { ok: true, community: d.communities[id] };
       });
@@ -237,16 +301,23 @@ export function CommunityProvider({ children }) {
       const problem = validateCommunityForm(f);
       if (problem) return fail(problem);
       return mutate((d) => {
-        Object.assign(d.communities[id], {
-          name: f.name.trim(),
-          description: f.description.trim(),
-          category: f.category,
-          emoji: f.emoji || c.emoji,
-          color: f.color || c.color,
-          type: f.type === 'restricted' ? 'restricted' : 'public',
-          rules: cleanRules(f.rules),
-        });
-        logTo(d, 'Edited community settings', `c/${c.slug}`);
+        const next = settingsFrom(f, c);
+        const changed = Object.keys(next).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(c[k]));
+        Object.assign(d.communities[id], next);
+        // Going public / restricted lets everyone who asked to join in.
+        if (c.type === 'private' && next.type !== 'private') {
+          const cc = d.communities[id];
+          for (const r of cc.requests) if (!cc.members.includes(r.userId) && !bannedIn(cc, r.userId)) cc.members.push(r.userId);
+          cc.requests = [];
+        }
+        // Turning off post approval publishes everything that was waiting.
+        if (c.approvePosts && !next.approvePosts) {
+          for (const p of Object.values(d.posts)) if (p.communityId === id && p.pending) p.pending = false;
+        }
+        const LABELS = { name: 'name', description: 'description', category: 'category', location: 'location', emoji: 'icon', icon: 'icon', color: 'color', banner: 'banner', type: 'privacy', nsfw: '18+ setting', postTypes: 'post types', flairs: 'flairs', requireFlair: 'flair rule', approvePosts: 'post approval', commentSort: 'comment sort', guidelines: 'guidelines', welcome: 'welcome message', rules: 'rules' };
+        const what = [...new Set(changed.map((k) => LABELS[k]).filter(Boolean))];
+        logTo(d, 'Edited community settings', `c/${c.slug}`, what.length ? `Changed ${what.join(', ')}` : 'No changes');
+        return { ok: true, changed: what.length };
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -276,13 +347,60 @@ export function CommunityProvider({ children }) {
       const c = dataRef.current.communities[id];
       if (!c) return fail('Community not found.');
       const joined = c.members.includes(me);
+      if (!joined && bannedIn(c, me)) return fail(`You’re banned from c/${c.slug}.`);
+      // Private: ask to join (or cancel the request). Moderators and admins get straight in.
+      if (!joined && c.type === 'private' && !isMod(c)) {
+        const asked = c.requests.some((r) => r.userId === me);
+        return mutate((d) => {
+          const cc = d.communities[id];
+          cc.requests = asked ? cc.requests.filter((r) => r.userId !== me) : [...cc.requests, { userId: me, at: Date.now() }];
+          return { ok: true, joined: false, requested: !asked, cancelled: asked };
+        });
+      }
       return mutate((d) => {
-        const m = d.communities[id].members;
-        d.communities[id].members = joined ? m.filter((x) => x !== me) : [...m, me];
-        return { ok: true, joined: !joined };
+        const cc = d.communities[id];
+        cc.members = joined ? cc.members.filter((x) => x !== me) : [...cc.members, me];
+        cc.requests = cc.requests.filter((r) => r.userId !== me);
+        return { ok: true, joined: !joined, welcome: joined ? '' : c.welcome };
       });
     },
-    [loggedIn, me, mutate],
+    [loggedIn, me, isMod, mutate],
+  );
+
+  const respondJoinRequest = useCallback(
+    (cId, userId, approve) => {
+      const c = dataRef.current.communities[cId];
+      if (!c) return fail('Community not found.');
+      if (!isMod(c)) return fail('Only moderators can answer join requests.');
+      if (!c.requests.some((r) => r.userId === userId)) return fail('That request was already handled or cancelled.');
+      return mutate((d) => {
+        const cc = d.communities[cId];
+        cc.requests = cc.requests.filter((r) => r.userId !== userId);
+        if (approve && !cc.members.includes(userId)) cc.members.push(userId);
+        logTo(d, approve ? 'Approved join request' : 'Declined join request', `c/${c.slug}`, person(userId).name);
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isMod, me, person, mutate],
+  );
+
+  /** Restricted communities: let a member post (or take that away). */
+  const setApprovedPoster = useCallback(
+    (cId, userId, approve) => {
+      const c = dataRef.current.communities[cId];
+      if (!c) return fail('Community not found.');
+      if (!isMod(c)) return fail('Only moderators can approve posters.');
+      if (approve && bannedIn(c, userId)) return fail('Unban this person first.');
+      if (approve === c.approved.includes(userId)) return fail(approve ? 'Already approved.' : 'They weren’t approved.');
+      return mutate((d) => {
+        const cc = d.communities[cId];
+        cc.approved = approve ? [...cc.approved, userId] : cc.approved.filter((x) => x !== userId);
+        if (approve && !cc.members.includes(userId) && !PEOPLE[userId]) cc.members.push(userId);
+        logTo(d, approve ? 'Approved poster' : 'Removed poster approval', `c/${c.slug}`, person(userId).name);
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isMod, me, person, mutate],
   );
 
   const setCommunityFlag = useCallback(
@@ -316,6 +434,8 @@ export function CommunityProvider({ children }) {
         const cc = d.communities[cId];
         cc.mods = cc.mods.filter((x) => x !== userId);
         cc.members = cc.members.filter((x) => x !== userId);
+        cc.approved = cc.approved.filter((x) => x !== userId);
+        cc.requests = cc.requests.filter((r) => r.userId !== userId);
         cc.banned.push({ userId, by: me, at: Date.now(), reason: String(reason).slice(0, 200) });
         logTo(d, 'Banned member', `c/${c.slug}`, `${person(userId).name}${reason ? ` — ${reason}` : ''}`);
       });
@@ -375,6 +495,11 @@ export function CommunityProvider({ children }) {
         if (lp) return fail(lp);
       }
       if (kind === 'image' && !f.image) return fail('Add an image or switch to a text post.');
+      if (!c.postTypes[kind]) return fail(`c/${c.slug} doesn’t allow ${kind} posts.`);
+      const flair = String(f.flair || '').trim().slice(0, 30);
+      if (c.flairs.length && flair && !c.flairs.some((x) => x.text === flair)) return fail('Pick one of this community’s flairs.');
+      if (c.requireFlair && c.flairs.length && !flair) return fail(`c/${c.slug} requires a flair. Pick one.`);
+      const pending = c.approvePosts && !isMod(c);
       const id = uid('ps');
       return mutate((d) => {
         d.posts[id] = {
@@ -386,12 +511,12 @@ export function CommunityProvider({ children }) {
           kind,
           link: kind === 'link' ? f.link.trim() : '',
           image: kind === 'image' ? f.image : null,
-          flair: String(f.flair || '').trim().slice(0, 30),
+          flair,
           createdAt: Date.now(),
           editedAt: null,
-          baseScore: 0,
           votes: { [me]: 1 },
           pinned: false,
+          pending,
           locked: false,
           removed: null,
           deleted: false,
@@ -399,10 +524,10 @@ export function CommunityProvider({ children }) {
         };
         const cc = d.communities[c.id];
         if (!cc.members.includes(me)) cc.members.push(me);
-        return { ok: true, post: d.posts[id] };
+        return { ok: true, post: d.posts[id], pending };
       });
     },
-    [postBlock, me, mutate],
+    [postBlock, isMod, me, mutate],
   );
 
   const editPost = useCallback(
@@ -441,6 +566,7 @@ export function CommunityProvider({ children }) {
       if (!isMod(c)) return fail('Only moderators can do this.');
       if (action === 'pin' && !p.pinned) {
         if (p.removed || p.deleted) return fail('Removed or deleted posts can’t be pinned.');
+        if (p.pending) return fail('Approve this post before pinning it.');
         const pins = Object.values(dataRef.current.posts).filter((x) => x.communityId === c.id && x.pinned).length;
         if (pins >= MAX_PINS) return fail(`Only ${MAX_PINS} posts can be pinned. Unpin one first.`);
       }
@@ -456,10 +582,12 @@ export function CommunityProvider({ children }) {
         } else if (action === 'remove') {
           pp.removed = { by: me, at: Date.now(), reason: String(reason).slice(0, 200) };
           pp.pinned = false;
+          pp.pending = false;
           pp.reports = [];
           logTo(d, 'Removed post', `c/${c.slug}`, `${short}${reason ? ` — ${reason}` : ''}`);
         } else if (action === 'approve') {
           pp.removed = null;
+          pp.pending = false;
           pp.reports = [];
           logTo(d, 'Approved post', `c/${c.slug}`, short);
         } else if (action === 'dismiss') {
@@ -489,14 +617,16 @@ export function CommunityProvider({ children }) {
       if (!c) return fail('This was deleted.');
       if (siteBan) return fail('Your account is suspended.');
       if (bannedIn(c, me)) return fail(`You’re banned from c/${c.slug}.`);
+      if (!canView(c)) return fail(`Join c/${c.slug} to vote. It’s a private community.`);
       if (item.deleted || item.removed) return fail('You can’t vote on removed content.');
+      if (post.pending) return fail('Voting opens once a moderator approves this post.');
       return mutate((d) => {
         const target = kind === 'post' ? d.posts[id] : d.comments[id];
         if (target.votes[me] === dir) delete target.votes[me];
         else target.votes[me] = dir;
       });
     },
-    [loggedIn, siteBan, me, mutate],
+    [loggedIn, siteBan, me, canView, mutate],
   );
 
   const report = useCallback(
@@ -538,7 +668,6 @@ export function CommunityProvider({ children }) {
           body: text,
           createdAt: Date.now(),
           editedAt: null,
-          baseScore: 0,
           votes: { [me]: 1 },
           removed: null,
           deleted: false,
@@ -725,6 +854,10 @@ export function CommunityProvider({ children }) {
       isAdminId,
       isMod,
       isBanned,
+      isMember,
+      hasRequested,
+      canView,
+      canSeePost,
       postBlock,
       commentBlock,
       commentsByPost,
@@ -735,6 +868,8 @@ export function CommunityProvider({ children }) {
       updateCommunity,
       deleteCommunity,
       toggleJoin,
+      respondJoinRequest,
+      setApprovedPoster,
       setCommunityFlag,
       banFromCommunity,
       unbanFromCommunity,
@@ -755,9 +890,9 @@ export function CommunityProvider({ children }) {
       resetCommunityDemo,
     }),
     [
-      data, me, loggedIn, ownerId, isOwner, isAdmin, siteBan, accounts, refreshAccounts, person, isAdminId, isMod, isBanned, postBlock,
+      data, me, loggedIn, ownerId, isOwner, isAdmin, siteBan, accounts, refreshAccounts, person, isAdminId, isMod, isBanned, isMember, hasRequested, canView, canSeePost, postBlock,
       commentBlock, commentsByPost, commentCount, communityBySlug, run, createCommunity, updateCommunity, deleteCommunity, toggleJoin,
-      setCommunityFlag, banFromCommunity, unbanFromCommunity, setModerator, createPost, editPost, deleteOwnPost, modPost, vote, report,
+      respondJoinRequest, setApprovedPoster, setCommunityFlag, banFromCommunity, unbanFromCommunity, setModerator, createPost, editPost, deleteOwnPost, modPost, vote, report,
       addComment, editComment, deleteOwnComment, modComment, setAdmin, setSiteBan, removeAllByUser, resetCommunityDemo,
     ],
   );

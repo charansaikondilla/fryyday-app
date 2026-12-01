@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useParams } from 'react-router-dom';
-import { Ban, Check, Inbox, Lock, MessageSquare, ScrollText, Search, Settings2, ShieldCheck, ShieldMinus, ShieldPlus, Trash2, Undo2, UsersRound } from 'lucide-react';
+import { Ban, Check, Clock3, Inbox, Lock, MessageSquare, PenLine, ScrollText, Search, Settings2, ShieldCheck, ShieldMinus, ShieldPlus, Trash2, Undo2, UserPlus, UsersRound, X } from 'lucide-react';
 import { useCommunity } from '../context/CommunityContext';
 import { REMOVE_REASONS } from '../lib/community';
 import { timeAgo } from '../lib/dates';
@@ -27,6 +27,11 @@ export function ModItem({ kind, item, showCommunity = false, mode = 'queue' }) {
     <motion.div layout className="card card-pad mod-item" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
       <div className="row gap-8">
         <span className="pill pill-soft">{kind === 'post' ? 'Post' : 'Comment'}</span>
+        {mode === 'pending' && (
+          <span className="flag-pill is-warn">
+            <Clock3 size={12} /> Waiting for approval
+          </span>
+        )}
         {showCommunity && (
           <span className="t-cap row gap-4">
             <CommunityIcon community={community} size={18} /> c/{community.slug}
@@ -54,7 +59,16 @@ export function ModItem({ kind, item, showCommunity = false, mode = 'queue' }) {
         </p>
       )}
       <div className="row gap-8 mt-12" style={{ flexWrap: 'wrap' }}>
-        {mode === 'queue' ? (
+        {mode === 'pending' ? (
+          <>
+            <button type="button" className="btn btn-primary btn-xs" onClick={() => cm.run(act(item.id, 'approve'), 'Post approved and published')}>
+              <Check size={15} /> Approve
+            </button>
+            <button type="button" className="btn btn-outline btn-xs" onClick={() => setSheet('remove')}>
+              <Ban size={15} /> Reject
+            </button>
+          </>
+        ) : mode === 'queue' ? (
           <>
             <button type="button" className="btn btn-soft btn-xs" onClick={() => cm.run(act(item.id, 'dismiss'), 'Approved — reports dismissed')}>
               <Check size={15} /> Approve
@@ -96,6 +110,7 @@ function MemberRow({ community, userId }) {
   const canManageMods = cm.isAdmin || community.createdBy === cm.me;
   const protectedUser = userId === cm.me || isOwnerOfCommunity || cm.isAdminId(userId);
   const ban = community.banned.find((b) => b.userId === userId);
+  const approved = community.approved.includes(userId);
   const postCount = Object.values(cm.data.posts).filter((x) => x.communityId === community.id && x.authorId === userId).length;
 
   return (
@@ -109,6 +124,11 @@ function MemberRow({ community, userId }) {
             {!isOwnerOfCommunity && isModHere && <RoleBadge role="mod" />}
             {(roleOf(userId) === 'owner' || roleOf(userId) === 'admin') && <RoleBadge role="admin" />}
             {userId === cm.me && <RoleBadge role="you" />}
+            {approved && !isModHere && (
+              <span className="role-badge is-op">
+                <PenLine size={11} /> Approved poster
+              </span>
+            )}
             {p.demo && <span className="t-cap">demo</span>}
           </div>
           <span className="t-cap">
@@ -126,6 +146,15 @@ function MemberRow({ community, userId }) {
             >
               {isModHere ? <ShieldMinus size={15} /> : <ShieldPlus size={15} />}
               {isModHere ? 'Remove mod' : 'Make mod'}
+            </button>
+          )}
+          {community.type === 'restricted' && !banned && !isModHere && (
+            <button
+              type="button"
+              className="btn btn-soft btn-xs"
+              onClick={() => cm.run(cm.setApprovedPoster(community.id, userId, !approved), approved ? `${p.name} can no longer post` : `${p.name} can now post`)}
+            >
+              <PenLine size={15} /> {approved ? 'Remove posting' : 'Allow posting'}
             </button>
           )}
           {banned ? (
@@ -164,15 +193,16 @@ export default function ModTools() {
   const [q, setQ] = useState('');
   const community = cm.communityBySlug(slug);
 
-  const { queue, removed, people } = useMemo(() => {
-    if (!community) return { queue: [], removed: [], people: [] };
+  const { queue, pending, removed, people } = useMemo(() => {
+    if (!community) return { queue: [], pending: [], removed: [], people: [] };
     const posts = Object.values(cm.data.posts).filter((p) => p.communityId === community.id);
     const postIds = new Set(posts.map((p) => p.id));
     const comments = Object.values(cm.data.comments).filter((c) => postIds.has(c.postId));
     const items = [...posts.map((p) => ['post', p]), ...comments.map((c) => ['comment', c])];
     const ids = new Set([...community.mods, ...community.members, ...community.banned.map((b) => b.userId), ...posts.map((p) => p.authorId), ...comments.map((c) => c.authorId)]);
     return {
-      queue: items.filter(([, x]) => x.reports.length > 0 && !x.removed && !x.deleted).sort((a, b) => b[1].reports.length - a[1].reports.length),
+      queue: items.filter(([, x]) => x.reports.length > 0 && !x.removed && !x.deleted && !x.pending).sort((a, b) => b[1].reports.length - a[1].reports.length),
+      pending: posts.filter((p) => p.pending && !p.removed && !p.deleted).sort((a, b) => a.createdAt - b.createdAt),
       removed: items.filter(([, x]) => x.removed).sort((a, b) => b[1].removed.at - a[1].removed.at),
       people: [...ids],
     };
@@ -194,6 +224,7 @@ export default function ModTools() {
   }
 
   const query = q.trim().toLowerCase();
+  const requests = [...community.requests].sort((a, b) => a.at - b.at);
   const banned = people.filter((id) => cm.isBanned(community, id));
   const members = people
     .filter((id) => !cm.isBanned(community, id))
@@ -226,18 +257,18 @@ export default function ModTools() {
         </div>
       </div>
 
-      <div className="stat-grid mt-16">
+      <div className="stat-grid is-4 mt-16">
         <div className="stat">
-          <strong>{queue.length}</strong>
+          <strong>{queue.length + pending.length}</strong>
           <span>In queue</span>
+        </div>
+        <div className="stat">
+          <strong>{requests.length}</strong>
+          <span>Requests</span>
         </div>
         <div className="stat">
           <strong>{removed.length}</strong>
           <span>Removed</span>
-        </div>
-        <div className="stat">
-          <strong>{community.mods.length}</strong>
-          <span>Mods</span>
         </div>
         <div className="stat">
           <strong>{community.banned.length}</strong>
@@ -246,10 +277,11 @@ export default function ModTools() {
       </div>
 
       <Segmented
-        className="mt-16"
+        className="mt-16 seg-fit"
         size="sm"
         options={[
-          { value: 'queue', label: 'Queue', count: queue.length },
+          { value: 'queue', label: 'Queue', count: queue.length + pending.length },
+          { value: 'requests', label: 'Requests', count: requests.length },
           { value: 'removed', label: 'Removed' },
           { value: 'members', label: 'People' },
           { value: 'log', label: 'Log' },
@@ -260,10 +292,63 @@ export default function ModTools() {
 
       <div className="list mt-16">
         {tab === 'queue' &&
-          (queue.length ? (
-            queue.map(([kind, item]) => <ModItem key={item.id} kind={kind} item={item} />)
+          (queue.length || pending.length ? (
+            <>
+              {pending.length > 0 && (
+                <div className="section-head" style={{ marginTop: 0 }}>
+                  <h3>Waiting for approval</h3>
+                  <span className="t-cap">{pending.length}</span>
+                </div>
+              )}
+              {pending.map((p) => (
+                <ModItem key={p.id} kind="post" item={p} mode="pending" />
+              ))}
+              {queue.length > 0 && pending.length > 0 && (
+                <div className="section-head">
+                  <h3>Reported</h3>
+                  <span className="t-cap">{queue.length}</span>
+                </div>
+              )}
+              {queue.map(([kind, item]) => (
+                <ModItem key={item.id} kind={kind} item={item} />
+              ))}
+            </>
           ) : (
-            <EmptyState icon={Inbox} title="Queue is clear" body="Reported posts and comments show up here." />
+            <EmptyState icon={Inbox} title="Queue is clear" body={community.approvePosts ? 'Posts waiting for approval and reported content show up here.' : 'Reported posts and comments show up here.'} />
+          ))}
+
+        {tab === 'requests' &&
+          (requests.length ? (
+            requests.map((r) => {
+              const p = cm.person(r.userId);
+              return (
+                <motion.div key={r.userId} layout className="card card-pad member-row" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+                  <div className="row gap-10">
+                    <Avatar person={p} size={38} />
+                    <div className="grow" style={{ minWidth: 0 }}>
+                      <strong className="ellipsis" style={{ display: 'block' }}>
+                        {p.name}
+                      </strong>
+                      <span className="t-cap">Asked to join {timeAgo(r.at)}</span>
+                    </div>
+                  </div>
+                  <div className="row gap-8 mt-12">
+                    <button type="button" className="btn btn-primary btn-xs" onClick={() => cm.run(cm.respondJoinRequest(community.id, r.userId, true), `${p.name} is now a member`)}>
+                      <UserPlus size={15} /> Approve
+                    </button>
+                    <button type="button" className="btn btn-outline btn-xs" onClick={() => cm.run(cm.respondJoinRequest(community.id, r.userId, false), 'Request declined')}>
+                      <X size={15} /> Decline
+                    </button>
+                  </div>
+                </motion.div>
+              );
+            })
+          ) : (
+            <EmptyState
+              icon={UserPlus}
+              title="No join requests"
+              body={community.type === 'private' ? 'When someone asks to join, approve or decline them here.' : 'Only private communities get join requests. Change this in Settings → Privacy.'}
+            />
           ))}
 
         {tab === 'removed' &&

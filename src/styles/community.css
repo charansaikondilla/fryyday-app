@@ -3,23 +3,25 @@
    Uses the app tokens from tokens.css so dark + light themes both work.
    ========================================================================== */
 
-/* ---------- Tab bar: 6 slots (Home · Discover · + · Community · Inbox · Profile) ---------- */
+/* ---------- Tab bar: 5 slots (Home · Discover · + · Community · Profile). Inbox lives in the top bar. ---------- */
 .tabbar {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  padding-left: 2px;
-  padding-right: 2px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .tabbar .tab {
-  font-size: 10.5px;
-  letter-spacing: -0.01em;
   min-width: 0;
   white-space: nowrap;
 }
 
-.tabbar .tab-fab {
-  width: 52px;
-  height: 52px;
+/* Inbox button in the top bar of the main screens */
+.inbox-btn {
+  position: relative;
+}
+
+.inbox-btn .count-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
 }
 
 /* ---------- Helpers ---------- */
@@ -945,4 +947,298 @@
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
+}
+
+/* ==========================================================================
+   Community logos, banners, badges
+   ========================================================================== */
+.cm-icon.has-img {
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.cm-icon.has-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cm-hero-banner.has-img,
+.cm-preview-banner.has-img {
+  position: relative;
+  overflow: hidden;
+}
+
+.cm-hero-banner.has-img {
+  height: 120px;
+}
+
+.cm-hero-banner.has-img img,
+.cm-preview-banner.has-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cm-preview-banner.has-img {
+  height: 84px;
+}
+
+.type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+
+.type-pill.is-nsfw {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
+}
+
+.flag-pill.is-warn {
+  background: color-mix(in srgb, #ffb020 18%, transparent);
+  color: #e39a00;
+}
+
+[data-theme='dark'] .flag-pill.is-warn {
+  color: #ffc24d;
+}
+
+.flair.has-color {
+  background: color-mix(in srgb, var(--flair) 18%, transparent);
+  color: color-mix(in srgb, var(--flair) 78%, var(--text));
+}
+
+.flair-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.cm-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cm-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+
+.cm-facts > span.is-nsfw {
+  color: var(--danger);
+}
+
+/* ==========================================================================
+   Votes: every vote is +1 or −1
+   ========================================================================== */
+.cvote-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.cvote {
+  position: relative;
+}
+
+.cvote-n {
+  min-width: 30px;
+}
+
+.cvote-n.is-neg {
+  color: var(--text-2);
+}
+
+.cvote-pop {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  translate: -50% 0;
+  pointer-events: none;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--text);
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.cvote-pop.is-up {
+  background: #ff6b4a;
+  color: #fff;
+}
+
+.cvote-pop.is-down {
+  background: #7c8cff;
+  color: #fff;
+}
+
+.cvote-tally {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: 6px;
+}
+
+.cvote-tally .is-up {
+  color: #ff6b4a;
+  font-weight: 750;
+}
+
+.cvote-tally .is-down {
+  color: #7c8cff;
+  font-weight: 750;
+}
+
+/* ==========================================================================
+   Create / edit community
+   ========================================================================== */
+.field-hint {
+  margin-top: 6px;
+  color: var(--text-3, var(--text-2));
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.divider {
+  height: 1px;
+  background: var(--line);
+}
+
+.setting-card {
+  padding: 4px 14px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.setting-row + .setting-row {
+  border-top: 1px solid var(--line);
+}
+
+.setting-row strong {
+  display: block;
+  font-size: 14.5px;
+}
+
+.setting-row .t-cap {
+  display: block;
+  margin-top: 2px;
+}
+
+.setting-ic {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.img-pick-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.img-pick.is-icon .img-pick-preview img {
+  width: 84px;
+  height: 84px;
+  border-radius: 30%;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.img-pick.is-banner .img-pick-preview {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.img-pick.is-banner .img-pick-preview img {
+  width: 100%;
+  aspect-ratio: 3 / 1;
+  border-radius: 14px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.img-pick-actions {
+  flex-wrap: wrap;
+}
+
+.flair-edit .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.flair-color {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 4.5px var(--line);
+}
+
+/* Logo stays above an uploaded banner */
+.cm-hero-body,
+.cm-preview > .row {
+  position: relative;
+  z-index: 1;
+}
+
+/* Mod tools: four stats in one row, five tabs sized to their labels */
+.stat-grid.is-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.stat-grid.is-4 .stat span {
+  font-size: 12px;
+}
+
+.seg.seg-fit {
+  grid-auto-columns: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.seg.seg-fit::-webkit-scrollbar {
+  display: none;
+}
+
+.seg.seg-fit .seg-btn {
+  padding: 0 11px;
+  font-size: 13.5px;
+  white-space: nowrap;
 }

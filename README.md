@@ -73,20 +73,36 @@ another city), offline (when the device loses connection), plan-change notice, c
 report, help center, account controls. You can preview all of them from
 **Profile → Settings → Preview app states**.
 
-**One bottom menu everywhere:** Home | Discover | + Add Event | Community | Inbox | Profile.
+**One bottom menu everywhere:** Home | Discover | + Add Event | Community | Profile.
+**Inbox** (join requests and group chats) is the envelope button in the top bar of Home, Discover,
+Community and Profile, with a badge for anything new.
 
 ### Community (Reddit-style)
 Open the **Community** tab.
 
-- **Communities** — anyone can create one (name, `c/address`, description, category, icon, color,
-  rules, and who can post: everyone or moderators only). Join / leave, featured and locked badges.
+- **Create a community step by step** — 5 steps with a live preview: name & address, logo & style,
+  privacy, posts & flairs, rules.
+- **Every community setting** (Community → ⚙ settings, moderators only), grouped in sections:
+  - *General* — name, description, category, city or area, delete (danger zone)
+  - *Appearance* — upload your own logo (cropped square) or pick an emoji, theme color, upload a banner
+  - *Privacy* — **Public** (anyone posts), **Restricted** (only moderators and approved members post),
+    **Private** (only members see posts; people ask to join and moderators approve), **18+** age gate
+  - *Posts & comments* — allowed post types (text / image / link), approve posts before they appear,
+    default comment sort, posting guidelines shown in the composer, welcome message for new members
+  - *Flairs* — up to 12 colored post flairs, optional "require a flair"; members filter posts by flair
+  - *Rules* — up to 10 rules, with one-tap common rules
 - **Every post belongs to a community** — text, image or link posts with flair, Hot / New / Top
-  sorting, up/down votes, share links, edit and delete your own posts.
+  sorting, share links, edit and delete your own posts.
+- **Votes are +1 / −1** — each person's upvote counts +1 and downvote −1 (one vote per person; tap
+  again to take it back). The total is shown as +12 / −3 / 0 with a "+1" / "−1" pop, and the post page
+  shows the exact upvotes, downvotes and % upvoted.
 - **Threaded comments** — reply to any comment, collapse threads, Best / New / Old sorting,
   votes, edit and delete, OP / Mod / Admin badges.
 - **Feeds** — *For you* (communities you joined), *Popular* (everything), *Explore* (directory
   with search and categories).
 - **Reporting** — anyone can report a post or comment with a reason; it lands in the mod queue.
+- **Mod tools** — queue (posts waiting for approval + reports), join requests, removed content,
+  people (make mod, allow posting, ban) and the moderator log.
 
 **Who can manage what**
 

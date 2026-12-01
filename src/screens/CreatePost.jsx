@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useParams } from 'react-router-dom';
-import { ChevronDown, ImagePlus, Info, Link2, Search, Type, X } from 'lucide-react';
+import { ChevronDown, Clock3, ImagePlus, Info, Link2, Search, X } from 'lucide-react';
 import { useCommunity } from '../context/CommunityContext';
-import { BODY_MAX, formatCount, memberCount, resizePostImage, TITLE_MAX } from '../lib/community';
+import { BODY_MAX, DEFAULT_FLAIRS, memberCount, membersLabel, POST_KINDS, resizePostImage, TITLE_MAX } from '../lib/community';
 import { useNav } from '../lib/nav';
 import { fadeUp, stagger } from '../lib/motion';
 import { cx } from '../lib/utils';
@@ -11,7 +11,7 @@ import { Screen, TopBar } from '../components/Screen';
 import { Chip, Segmented, Sheet } from '../components/ui';
 import { CommunityIcon, EmptyState } from '../components/CommunityUI';
 
-const FLAIRS = ['Discussion', 'Question', 'Meetup', 'Meetup recap', 'Hidden gem', 'Hot take', 'Looking for players', 'Tips'];
+const KIND_LABEL = { text: 'Text', image: 'Image', link: 'Link' };
 
 /** Create a post. Every post belongs to exactly one community. (/submit and /c/:slug/submit) */
 export default function CreatePost() {
@@ -34,6 +34,13 @@ export default function CreatePost() {
   const fileRef = useRef(null);
 
   const community = cm.data.communities[communityId] || null;
+  // Only the post types this community allows; fall back to the first allowed one.
+  const kinds = community ? POST_KINDS.filter((k) => community.postTypes[k]) : POST_KINDS;
+  const activeKind = kinds.includes(kind) ? kind : kinds[0];
+  const ownFlairs = community?.flairs?.length ? community.flairs : null;
+  const flairList = ownFlairs || DEFAULT_FLAIRS.map((text) => ({ text, color: null }));
+  const activeFlair = flairList.some((f) => f.text === flair) ? flair : '';
+  const flairRequired = !!(community?.requireFlair && ownFlairs);
 
   // Communities you can post in — the ones you joined come first.
   const options = useMemo(() => {
@@ -67,9 +74,14 @@ export default function CreatePost() {
   const submit = () => {
     setError('');
     if (!community) return setError('Choose a community for your post.');
-    const res = cm.createPost({ communityId, kind, title, body, link, image, flair });
+    const res = cm.createPost({ communityId, kind: activeKind, title, body, link, image, flair: activeFlair });
     if (!res.ok) return setError(res.error);
-    cm.run(res, { title: 'Posted!', body: `Your post is live in c/${community.slug}.`, icon: 'check' });
+    cm.run(
+      res,
+      res.pending
+        ? { title: 'Sent for approval', body: `A moderator of c/${community.slug} will review your post soon.`, icon: 'check' }
+        : { title: 'Posted!', body: `Your post is live in c/${community.slug}.`, icon: 'check' },
+    );
     nav.replace(`/c/${community.slug}/post/${res.post.id}`);
     return null;
   };
@@ -99,12 +111,8 @@ export default function CreatePost() {
         <motion.div variants={fadeUp} className="mt-16">
           <Segmented
             size="sm"
-            options={[
-              { value: 'text', label: 'Text' },
-              { value: 'image', label: 'Image' },
-              { value: 'link', label: 'Link' },
-            ]}
-            value={kind}
+            options={kinds.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+            value={activeKind}
             onChange={(v) => {
               setKind(v);
               setError('');
@@ -127,17 +135,17 @@ export default function CreatePost() {
         />
 
         <motion.p variants={fadeUp} className="field-label mt-20">
-          Flair <small>optional</small>
+          Flair <small>{flairRequired ? 'required' : 'optional'}</small>
         </motion.p>
         <motion.div variants={fadeUp} className="chip-wrap">
-          {FLAIRS.map((f) => (
-            <Chip key={f} size="sm" active={flair === f} onClick={() => setFlair(flair === f ? '' : f)}>
-              {f}
+          {flairList.map((f) => (
+            <Chip key={f.text} size="sm" active={activeFlair === f.text} onClick={() => setFlair(activeFlair === f.text ? '' : f.text)}>
+              {f.color && <span className="flair-dot" style={{ background: f.color }} />} {f.text}
             </Chip>
           ))}
         </motion.div>
 
-        {kind === 'image' && (
+        {activeKind === 'image' && (
           <motion.div variants={fadeUp} className="mt-20">
             <input
               ref={fileRef}
@@ -167,7 +175,7 @@ export default function CreatePost() {
           </motion.div>
         )}
 
-        {kind === 'link' && (
+        {activeKind === 'link' && (
           <>
             <motion.label variants={fadeUp} className="field-label mt-20" htmlFor="post-link">
               Link
@@ -180,7 +188,7 @@ export default function CreatePost() {
         )}
 
         <motion.label variants={fadeUp} className="field-label mt-20" htmlFor="post-body">
-          <Type size={15} style={{ verticalAlign: '-2px' }} /> Text <small>optional · {body.length.toLocaleString()}/{BODY_MAX.toLocaleString()}</small>
+          Text <small>optional · {body.length.toLocaleString()}/{BODY_MAX.toLocaleString()}</small>
         </motion.label>
         <motion.textarea
           variants={fadeUp}
@@ -192,6 +200,22 @@ export default function CreatePost() {
           value={body}
           onChange={(e) => setBody(e.target.value)}
         />
+
+        {community?.guidelines && (
+          <motion.div variants={fadeUp} className="note mt-20">
+            <Info size={18} />
+            <span>
+              <strong>Posting guidelines · </strong>
+              {community.guidelines}
+            </span>
+          </motion.div>
+        )}
+        {community?.approvePosts && !cm.isMod(community) && (
+          <motion.div variants={fadeUp} className="note mt-12">
+            <Clock3 size={18} />
+            <span>A moderator reviews new posts in c/{community.slug} before they appear.</span>
+          </motion.div>
+        )}
 
         {community && community.rules.length > 0 && (
           <motion.div variants={fadeUp} className="card card-pad mt-20">
@@ -236,7 +260,9 @@ export default function CreatePost() {
                   c/{c.slug}
                 </strong>
                 <span className="t-cap">
-                  {formatCount(memberCount(c))} members{c.members.includes(cm.me) ? ' · Joined' : ''}
+                  {membersLabel(c)}{c.members.includes(cm.me) ? ' · Joined' : ''}
+                  {c.type !== 'public' ? ` · ${c.type === 'private' ? 'Private' : 'Restricted'}` : ''}
+                  {c.approvePosts && !cm.isMod(c) ? ' · Posts reviewed' : ''}
                 </span>
               </span>
             </button>

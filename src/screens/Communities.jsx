@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Compass, Flame, Plus, Search, ShieldCheck, Sparkles, Star, UsersRound } from 'lucide-react';
+import { Compass, Flame, Globe, Lock, Plus, Search, ShieldCheck, Sparkles, Star, UsersRound } from 'lucide-react';
 import { useCommunity } from '../context/CommunityContext';
-import { CATEGORIES, formatCount, memberCount, sortPosts } from '../lib/community';
+import { CATEGORIES, memberCount, membersLabel, sortPosts } from '../lib/community';
 import { useNav } from '../lib/nav';
 import { fadeUp, stagger } from '../lib/motion';
-import { cx } from '../lib/utils';
 import Logo from '../components/Logo';
 import { Screen } from '../components/Screen';
+import InboxButton from '../components/InboxButton';
 import { Avatar, Chip, Segmented } from '../components/ui';
-import { CommunityIcon, EmptyState, PostCard } from '../components/CommunityUI';
+import { CommunityIcon, EmptyState, JoinButton, PostCard } from '../components/CommunityUI';
 
 const SORTS = [
   { value: 'hot', label: 'Hot' },
@@ -17,25 +17,37 @@ const SORTS = [
   { value: 'top', label: 'Top' },
 ];
 
-/** Posts a viewer may see in feeds (removed posts only for mods + the author, deleted hidden). */
+/**
+ * Posts a viewer may see in feeds: deleted posts are hidden, removed or waiting-for-approval posts
+ * only show to moderators and the author, and private communities only to their members.
+ */
 export function useVisiblePosts() {
   const cm = useCommunity();
-  return useMemo(
-    () =>
-      Object.values(cm.data.posts).filter((p) => {
-        const c = cm.data.communities[p.communityId];
-        if (!c || p.deleted) return false;
-        if (p.removed) return cm.isMod(c) || p.authorId === cm.me;
-        return true;
-      }),
-    [cm],
+  return useMemo(() => Object.values(cm.data.posts).filter((p) => cm.canSeePost(p)), [cm]);
+}
+
+/** Small badges for a community's privacy and 18+ setting. */
+export function CommunityBadges({ community }) {
+  return (
+    <>
+      {community.type === 'private' && (
+        <span className="type-pill">
+          <Lock size={11} strokeWidth={2.6} /> Private
+        </span>
+      )}
+      {community.type === 'restricted' && (
+        <span className="type-pill">
+          <Globe size={11} strokeWidth={2.6} /> Restricted
+        </span>
+      )}
+      {community.nsfw && <span className="type-pill is-nsfw">18+</span>}
+    </>
   );
 }
 
 export function CommunityRow({ community, index = 0 }) {
   const cm = useCommunity();
   const nav = useNav();
-  const joined = community.members.includes(cm.me);
   const mod = community.mods.includes(cm.me);
   return (
     <motion.div
@@ -51,22 +63,14 @@ export function CommunityRow({ community, index = 0 }) {
           <strong className="ellipsis">{community.name}</strong>
           {community.featured && <Star size={14} className="t-accent" fill="currentColor" aria-label="Featured" />}
           {mod && <ShieldCheck size={14} className="t-accent" aria-label="You moderate" />}
+          <CommunityBadges community={community} />
         </div>
         <p className="t-cap">
-          c/{community.slug} · {formatCount(memberCount(community))} members{community.locked ? ' · Locked' : ''}
+          c/{community.slug} · {membersLabel(community)}{community.location ? ` · ${community.location}` : ''}{community.locked ? ' · Locked' : ''}
         </p>
         <p className="cm-row-desc">{community.description}</p>
       </div>
-      <button
-        type="button"
-        className={cx('btn btn-xs', joined ? 'btn-outline' : 'btn-primary')}
-        onClick={(e) => {
-          e.stopPropagation();
-          cm.run(cm.toggleJoin(community.id), joined ? `Left c/${community.slug}` : `Joined c/${community.slug}`);
-        }}
-      >
-        {joined ? 'Joined' : 'Join'}
-      </button>
+      <JoinButton community={community} size="xs" compact />
     </motion.div>
   );
 }
@@ -87,10 +91,12 @@ export default function Communities() {
 
   const posts = useMemo(() => {
     const ids = new Set(joined.map((c) => c.id));
-    let list = tab === 'feed' ? visible.filter((p) => ids.has(p.communityId)) : visible;
+    // 18+ communities only show in Popular for people who joined them.
+    let list = tab === 'feed' ? visible.filter((p) => ids.has(p.communityId)) : visible.filter((p) => !cm.data.communities[p.communityId]?.nsfw || ids.has(p.communityId));
     if (query) list = list.filter((p) => `${p.title} ${p.body} ${p.flair}`.toLowerCase().includes(query));
     return sortPosts(list, sort);
-  }, [tab, visible, joined, query, sort]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, visible, joined, query, sort, cm.data.communities]);
 
   const explore = useMemo(() => {
     let list = communities;
@@ -117,6 +123,7 @@ export default function Communities() {
               <button type="button" className="btn btn-primary btn-xs" onClick={() => nav.go('/communities/new')}>
                 <Plus size={16} strokeWidth={2.8} /> Community
               </button>
+              <InboxButton />
             </div>
           </div>
           <h1 className="t-display mt-8">Community</h1>
