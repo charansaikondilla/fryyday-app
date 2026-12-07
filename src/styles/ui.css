@@ -1099,7 +1099,7 @@
   height: calc(var(--tab-h) + var(--sab));
   padding: 0 6px var(--sab);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
   background: var(--glass-strong);
   -webkit-backdrop-filter: blur(24px) saturate(1.7);
@@ -1502,4 +1502,27 @@
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.06),
     0 6px 16px -8px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Shared helpers (moved from the removed community.css) ---------- */
+.tabbar .tab {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* Inbox button in the top bar of the main screens */
+.inbox-btn {
+  position: relative;
+}
+
+.inbox-btn .count-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+}
+
+.chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
