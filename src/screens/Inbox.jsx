@@ -113,14 +113,15 @@ function lastLabel(ts) {
 function ChatRow({ chat }) {
   const nav = useNav();
   const { state, typing } = useStore();
-  const plan = state.plans[chat.planId];
+  const plan = chat.planId ? state.plans[chat.planId] : null;
+  const direct = chat.direct ? getPerson(state, chat.direct) : null;
   const last = chat.messages.at(-1);
   const who = last && last.from !== 'system' ? getPerson(state, last.from) : null;
   const typer = typing[chat.id] ? getPerson(state, typing[chat.id]) : null;
   return (
     <motion.button layout variants={fadeUp} type="button" className="chat-row" onClick={() => nav.go(`/chat/${chat.id}`)}>
       <span style={{ position: 'relative' }}>
-        <Img src={plan?.image} alt="" activity={plan?.activity} className="chat-row-img" />
+        {direct ? <Avatar person={direct} size={58} className="chat-row-av" /> : <Img src={plan?.image} alt="" activity={plan?.activity} className="chat-row-img" />}
       </span>
       <span className="grow" style={{ minWidth: 0 }}>
         <span className="row between gap-8">
@@ -133,7 +134,7 @@ function ChatRow({ chat }) {
               <span className="t-accent">{firstName(typer.name)} is typing…</span>
             ) : last ? (
               <>
-                {who ? `${who.id === ME ? 'You' : firstName(who.name)}: ` : ''}
+                {who && !(direct && who.id !== ME) ? `${who.id === ME ? 'You' : firstName(who.name)}: ` : ''}
                 {last.image ? '📷 Photo' : last.text}
               </>
             ) : (
@@ -161,9 +162,10 @@ export default function Inbox() {
 
   return (
     <Screen
+      tabs
       header={
         <div className="discover-head">
-          <TopBar back backTo="/home" center={<Logo size={22} />} />
+          <TopBar center={<Logo size={22} />} />
           <h1 className="t-display mt-4">Inbox</h1>
         </div>
       }

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ACTIVITIES, PEOPLE, REPLIES, resolveVenue } from '../data/catalog';
 import { createSeed, defaultSettings, defaultUser, ME, STATE_VERSION } from '../data/seed';
+import { PROFILES } from '../data/profiles';
 import { at, DAY, dayKey, daysFromToday, isWeekend, startOfDay } from '../lib/dates';
 import { load, remove, save } from '../lib/storage';
 import { createAccount, deleteAccountRecord, stateKeyFor, verifyLogin } from '../lib/accounts';
@@ -24,6 +25,8 @@ function freshState(keep = {}) {
     ...createSeed(),
     votes: {},
     views: {},
+    swipes: {},
+    matches: [],
     ...keep,
   };
 }
@@ -65,6 +68,9 @@ function restore(key) {
       ...saved,
       votes: saved.votes && typeof saved.votes === 'object' ? saved.votes : {},
       views: saved.views && typeof saved.views === 'object' ? saved.views : {},
+      // People deck (added later): who you swiped on and who you matched with.
+      swipes: saved.swipes && typeof saved.swipes === 'object' ? saved.swipes : {},
+      matches: Array.isArray(saved.matches) ? saved.matches : [],
     });
   } catch {
     return null;
@@ -92,6 +98,21 @@ function persist(state) {
 
 const sys = (text) => ({ id: uid('m'), from: 'system', kind: 'system', text, at: Date.now() });
 const message = (from, text, extra = {}) => ({ id: uid('m'), from, text, at: Date.now(), ...extra });
+
+// Replies for one-to-one chats (group chats use REPLIES).
+const DM_REPLIES = [
+  'Haha, love that 😄',
+  'Sounds great! When are you free?',
+  'Yes! This weekend works for me.',
+  'Ooh, tell me more!',
+  'That’s my favourite spot too ☕',
+  'Let’s do it 🙌',
+  'Perfect, see you there!',
+  'Aw thank you! You seem fun too.',
+];
+
+/** Id of the one-to-one chat with a member. */
+export const dmId = (personId) => `dm-${personId}`;
 
 /* --------------------------------------------------------------------------
    Selectors (pure helpers — import and call with state)
@@ -337,7 +358,7 @@ export function StoreProvider({ children }) {
       });
       if (!viewing && stateRef.current.settings.notifications.messages) {
         const p = getPerson(stateRef.current, from);
-        notify({ title: `${firstName(p.name)} · ${chat.title}`, body: text, avatar: p.avatar, icon: 'chat', to: `/chat/${chatId}` });
+        notify({ title: chat.direct ? firstName(p.name) : `${firstName(p.name)} · ${chat.title}`, body: text, avatar: p.avatar, icon: 'chat', to: `/chat/${chatId}` });
       }
     },
     [set, notify],
@@ -357,7 +378,7 @@ export function StoreProvider({ children }) {
           delete n[chatId];
           return n;
         });
-        incomingMessage(chatId, who, pick(REPLIES));
+        incomingMessage(chatId, who, pick(chat.direct ? DM_REPLIES : REPLIES));
       }, delay + 2100);
     },
     [schedule, incomingMessage],
@@ -793,6 +814,66 @@ export function StoreProvider({ children }) {
           if (!s.views) s.views = {};
           s.views[planId] = Date.now();
         });
+      },
+
+      /* people deck */
+      /** Record a swipe. Returns true when a like / super like becomes a match. */
+      swipe(personId, dir) {
+        const s0 = stateRef.current;
+        const isLike = dir === 'like' || dir === 'super';
+        const matched = isLike && !s0.blocked.includes(personId) && (dir === 'super' || !!PROFILES[personId]?.likesYou);
+        set((s) => {
+          if (!s.swipes) s.swipes = {};
+          if (!Array.isArray(s.matches)) s.matches = [];
+          s.swipes[personId] = dir;
+          if (matched && !s.matches.includes(personId)) s.matches.unshift(personId);
+        });
+        haptic(isLike ? 14 : 8);
+        return matched;
+      },
+      undoSwipe(personId) {
+        set((s) => {
+          if (s.swipes) delete s.swipes[personId];
+          if (Array.isArray(s.matches)) s.matches = s.matches.filter((x) => x !== personId);
+        });
+      },
+      resetSwipes() {
+        set((s) => {
+          s.swipes = {};
+        });
+      },
+      /** Open (or create) the one-to-one chat with a member. Returns the chat id. */
+      openDirectChat(personId) {
+        const chatId = dmId(personId);
+        if (stateRef.current.chats[chatId]) return chatId;
+        const person = getPerson(stateRef.current, personId);
+        const matched = (stateRef.current.matches || []).includes(personId);
+        set((s) => {
+          if (s.chats[chatId]) return;
+          s.chats[chatId] = {
+            id: chatId,
+            direct: personId,
+            title: person.name,
+            members: [personId, ME],
+            unread: 0,
+            messages: [sys(matched ? `You matched with ${firstName(person.name)} 💛` : `Say hi to ${firstName(person.name)} 👋`)],
+          };
+        });
+        // They say hello first a moment later, if they like you.
+        const hello = PROFILES[personId];
+        if (hello?.icebreaker && (matched || hello.likesYou)) {
+          schedule(() => setTyping((t) => ({ ...t, [chatId]: personId })), 1500);
+          schedule(() => {
+            setTyping((t) => {
+              const n = { ...t };
+              delete n[chatId];
+              return n;
+            });
+            const c = stateRef.current.chats[chatId];
+            if (c && !c.messages.some((m) => m.from === personId) && !stateRef.current.blocked.includes(personId)) incomingMessage(chatId, personId, hello.icebreaker);
+          }, 3600);
+        }
+        return chatId;
       },
 
       /* chat */

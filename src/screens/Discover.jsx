@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronDown, Clock3, Crosshair, Flame, List, Map as MapIcon, Plus, Search, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, Clock3, Crosshair, Flame, HeartHandshake, List, Map as MapIcon, Plus, Search, X } from 'lucide-react';
 import { ACTIVITIES, DISCOVER_FILTERS, venueByName } from '../data/catalog';
 import { discoverPlans, useStore } from '../context/StoreContext';
 import { formatWhen } from '../lib/dates';
@@ -17,6 +17,7 @@ import { CitySheet } from '../components/Sheets';
 import { EmptyCup } from '../components/Illustrations';
 import IllustratedMap from '../components/IllustratedMap';
 import { ACTIVITY_ICONS } from '../components/icons';
+import SwipeDeck from '../components/SwipeDeck';
 
 const WHEN = [
   { value: 'today', label: 'Today' },
@@ -41,6 +42,23 @@ function ViewSwitch({ view, onChange }) {
   );
 }
 
+function ModeSwitch({ mode, onChange }) {
+  return (
+    <div className="mode-switch" role="tablist" aria-label="Discover">
+      {[
+        { v: 'people', label: 'People', Icon: HeartHandshake },
+        { v: 'plans', label: 'Plans', Icon: CalendarDays },
+      ].map(({ v, label, Icon }) => (
+        <button key={v} type="button" role="tab" aria-selected={mode === v} className={cx('mode-switch-btn', mode === v && 'on')} onClick={() => onChange(v)}>
+          {mode === v && <motion.span layoutId="mode-switch" className="mode-switch-pill" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
+          <Icon size={17} strokeWidth={2.4} />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Discover() {
   const nav = useNav();
   const { state, setSetting, setCity } = useStore();
@@ -49,6 +67,7 @@ export default function Discover() {
   const when = ['today', 'tomorrow', 'weekend'].includes(params.get('when')) ? params.get('when') : 'today';
   const view = params.get('view') === 'map' ? 'map' : 'list';
   const sort = params.get('sort') === 'top' ? 'top' : 'soon';
+  const mode = params.get('mode') === 'plans' ? 'plans' : 'people';
   const [q, setQ] = useState('');
   const [cityOpen, setCityOpen] = useState(false);
   const [radiusOpen, setRadiusOpen] = useState(false);
@@ -58,7 +77,7 @@ export default function Discover() {
   const update = (patch) => {
     const next = new URLSearchParams(params);
     Object.entries(patch).forEach(([k, v]) => {
-      if (v == null || v === '' || (k === 'filter' && v === 'all') || (k === 'when' && v === 'today') || (k === 'view' && v === 'list') || (k === 'sort' && v === 'soon')) next.delete(k);
+      if (v == null || v === '' || (k === 'filter' && v === 'all') || (k === 'when' && v === 'today') || (k === 'view' && v === 'list') || (k === 'sort' && v === 'soon') || (k === 'mode' && v === 'people')) next.delete(k);
       else next.set(k, v);
     });
     setParams(next, { replace: true });
@@ -112,9 +131,16 @@ export default function Discover() {
           <InboxButton />
         </div>
       </div>
-      <div className="row between mt-8" style={{ alignItems: 'flex-end' }}>
+      <div className="mt-12">
+        <ModeSwitch mode={mode} onChange={(v) => update({ mode: v })} />
+      </div>
+      <div className="row between mt-12" style={{ alignItems: 'flex-end' }}>
         <AnimatePresence mode="wait" initial={false}>
-          {view === 'list' ? (
+          {mode === 'people' ? (
+            <motion.h1 key="t0" className="t-h1" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
+              Meet people <span className="mark">nearby.</span>
+            </motion.h1>
+          ) : view === 'list' ? (
             <motion.h1 key="t1" className="t-display" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
               Discover
             </motion.h1>
@@ -124,10 +150,19 @@ export default function Discover() {
             </motion.h1>
           )}
         </AnimatePresence>
-        {view === 'list' && <ViewSwitch view={view} onChange={(v) => update({ view: v })} />}
+        {mode === 'plans' && view === 'list' && <ViewSwitch view={view} onChange={(v) => update({ view: v })} />}
       </div>
     </div>
   );
+
+  if (mode === 'people') {
+    return (
+      <Screen tabs header={header}>
+        <SwipeDeck />
+        <CitySheet open={cityOpen} onClose={() => setCityOpen(false)} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen tabs header={header}>

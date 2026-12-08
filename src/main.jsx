@@ -5,6 +5,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/ui.css';
 import './styles/screens.css';
+import './styles/swipe.css';
 import App from './App';
 
 ReactDOM.createRoot(document.getElementById('root')).render(

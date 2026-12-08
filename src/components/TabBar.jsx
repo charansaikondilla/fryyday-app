@@ -1,19 +1,23 @@
 import { motion } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { House, Plus, Search, UserRound } from 'lucide-react';
+import { House, MessageCircle, Plus, Search, UserRound } from 'lucide-react';
+import { inboxBadge, useStore } from '../context/StoreContext';
 import { cx, haptic } from '../lib/utils';
 
 const TABS = [
   { to: '/home', label: 'Home', Icon: House },
   { to: '/discover', label: 'Discover', Icon: Search },
   { fab: true, to: '/create', label: 'Add event' },
+  { to: '/inbox', label: 'Inbox', Icon: MessageCircle, badge: true },
   { to: '/profile', label: 'Profile', Icon: UserRound },
 ];
 
-/** One bottom menu across the app: Home | Discover | + Add Event | Profile (Inbox is in the top bar) */
+/** One bottom menu across the app: Home | Discover | + Add Event | Inbox | Profile */
 export default function TabBar() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { state } = useStore();
+  const inboxCount = inboxBadge(state);
 
   return (
     <motion.nav
@@ -46,12 +50,14 @@ export default function TabBar() {
           );
         }
         const active = pathname === t.to;
+        const count = t.badge ? inboxCount : 0;
         return (
           <button
             key={t.to}
             type="button"
             className={cx('tab', active && 'is-active')}
             aria-current={active ? 'page' : undefined}
+            aria-label={count ? `${t.label}, ${count} new` : undefined}
             onClick={() => {
               if (!active) navigate(t.to, { replace: true });
             }}
@@ -61,6 +67,11 @@ export default function TabBar() {
               <motion.span animate={{ scale: active ? 1.08 : 1, y: active ? -1 : 0 }} transition={{ type: 'spring', stiffness: 500, damping: 22 }} style={{ display: 'grid' }}>
                 <t.Icon size={23} strokeWidth={active ? 2.4 : 2} />
               </motion.span>
+              {count > 0 && (
+                <motion.span key={count} className="count-badge" initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 18 }}>
+                  {count > 9 ? '9+' : count}
+                </motion.span>
+              )}
             </span>
             {t.label}
           </button>

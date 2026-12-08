@@ -1099,7 +1099,7 @@
   height: calc(var(--tab-h) + var(--sab));
   padding: 0 6px var(--sab);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: center;
   background: var(--glass-strong);
   -webkit-backdrop-filter: blur(24px) saturate(1.7);

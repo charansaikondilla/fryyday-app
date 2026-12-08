@@ -13,7 +13,7 @@ export default function InboxButton() {
       type="button"
       className="icon-btn soft inbox-btn"
       aria-label={`Inbox${count ? `, ${count} new` : ''}`}
-      onClick={() => nav.go('/inbox')}
+      onClick={() => nav.tab('/inbox')}
       whileTap={{ scale: 0.9 }}
     >
       <Mail size={21} strokeWidth={2.1} />

@@ -12,6 +12,7 @@ import { Avatar, Img, Sheet } from '../components/ui';
 import { NotFound } from './PlanDetails';
 
 const SUGGESTIONS = ['Looking forward to meeting everyone!', 'On my way 🚶', 'Running 5 min late', 'See you there!'];
+const DM_SUGGESTIONS = ['Hey! 👋', 'Coffee this week? ☕', 'Loved your profile!', 'What are you up to this weekend?'];
 
 function groupMessages(messages) {
   const out = [];
@@ -42,7 +43,8 @@ export default function GroupChat() {
   const store = useStore();
   const { state, typing } = store;
   const chat = state.chats[id];
-  const plan = chat ? state.plans[chat.planId] : null;
+  const plan = chat?.planId ? state.plans[chat.planId] : null;
+  const direct = chat?.direct ? getPerson(state, chat.direct) : null;
   const [text, setText] = useState('');
   const [menu, setMenu] = useState(false);
   const [attach, setAttach] = useState(false);
@@ -112,12 +114,22 @@ export default function GroupChat() {
             back
             backTo="/inbox?tab=chats"
             center={
-              <button type="button" className="chat-title" onClick={() => setMembers(true)}>
-                <strong>{chat.title}</strong>
-                <small>
-                  {chat.members.length} members{muted ? ' · muted' : ''}
-                </small>
-              </button>
+              direct ? (
+                <button type="button" className="chat-title chat-title-dm" onClick={() => nav.go(`/person/${direct.id}`)}>
+                  <Avatar person={direct} size={34} />
+                  <span style={{ minWidth: 0, textAlign: 'left' }}>
+                    <strong className="ellipsis">{direct.name}</strong>
+                    <small>{typer ? 'typing…' : `${direct.area || 'Hyderabad'}${muted ? ' · muted' : ''}`}</small>
+                  </span>
+                </button>
+              ) : (
+                <button type="button" className="chat-title" onClick={() => setMembers(true)}>
+                  <strong>{chat.title}</strong>
+                  <small>
+                    {chat.members.length} members{muted ? ' · muted' : ''}
+                  </small>
+                </button>
+              )
             }
             right={
               <button type="button" className="icon-btn" aria-label="Chat options" onClick={() => setMenu(true)}>
@@ -151,7 +163,7 @@ export default function GroupChat() {
             <AnimatePresence>
               {!text && chat.messages.filter((m) => m.from === ME).length < 2 && (
                 <motion.div className="chip-row suggest" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}>
-                  {SUGGESTIONS.map((s) => (
+                  {(direct ? DM_SUGGESTIONS : SUGGESTIONS).map((s) => (
                     <button key={s} type="button" className="chip sm" onClick={() => send(s)}>
                       {s}
                     </button>
@@ -169,7 +181,7 @@ export default function GroupChat() {
               <motion.button type="button" className="icon-btn soft" aria-label="Attach" onClick={() => setAttach(true)} whileTap={{ rotate: 90, scale: 0.9 }}>
                 <Plus size={22} strokeWidth={2.4} />
               </motion.button>
-              <input ref={inputRef} className="input chat-input" placeholder="Message the group" value={text} onChange={(e) => setText(e.target.value)} aria-label="Message" maxLength={500} />
+              <input ref={inputRef} className="input chat-input" placeholder={direct ? `Message ${firstName(direct.name)}` : 'Message the group'} value={text} onChange={(e) => setText(e.target.value)} aria-label="Message" maxLength={500} />
               <motion.button
                 type="submit"
                 className={cx('send-btn', text.trim() && 'ready')}
@@ -218,7 +230,7 @@ export default function GroupChat() {
             >
               {!mine && <span className="msg-av">{last ? <Avatar person={who} size={40} /> : null}</span>}
               <div className="msg-col">
-                {!mine && first && <span className="msg-name">{firstName(who.name)}</span>}
+                {!mine && first && !direct && <span className="msg-name">{firstName(who.name)}</span>}
                 <div className={cx('bubble', m.image && 'has-image')}>
                   {m.image ? <img src={m.image} alt="Shared photo" className="bubble-img" /> : <span className="bubble-text">{m.text}</span>}
                   <span className="bubble-meta">
@@ -237,7 +249,7 @@ export default function GroupChat() {
                 <Avatar person={typer} size={40} />
               </span>
               <div className="msg-col">
-                <span className="msg-name">{firstName(typer.name)}</span>
+                {!direct && <span className="msg-name">{firstName(typer.name)}</span>}
                 <div className="bubble">
                   <span className="typing">
                     <i />
@@ -253,7 +265,7 @@ export default function GroupChat() {
 
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPhoto} />
 
-      <Sheet open={attach} onClose={() => setAttach(false)} title="Share with the group">
+      <Sheet open={attach} onClose={() => setAttach(false)} title={direct ? `Share with ${firstName(direct.name)}` : 'Share with the group'}>
         <div className="attach-grid">
           <button
             type="button"
@@ -273,7 +285,7 @@ export default function GroupChat() {
             className="attach"
             onClick={() => {
               setAttach(false);
-              send(`📍 I’m near ${plan?.venue || 'the venue'}`);
+              send(plan ? `📍 I’m near ${plan.venue}` : `📍 I’m around ${state.user.area || 'Jubilee Hills'}`);
             }}
           >
             <span>
@@ -306,9 +318,15 @@ export default function GroupChat() {
               <CalendarDays className="row-icon" size={20} /> <span className="row-text">View plan</span>
             </button>
           )}
-          <button type="button" className="list-row" onClick={() => { setMenu(false); setMembers(true); }}>
-            <Users className="row-icon" size={20} /> <span className="row-text">Members ({chat.members.length})</span>
-          </button>
+          {direct ? (
+            <button type="button" className="list-row" onClick={() => { setMenu(false); nav.go(`/person/${direct.id}`); }}>
+              <Users className="row-icon" size={20} /> <span className="row-text">View {firstName(direct.name)}’s profile</span>
+            </button>
+          ) : (
+            <button type="button" className="list-row" onClick={() => { setMenu(false); setMembers(true); }}>
+              <Users className="row-icon" size={20} /> <span className="row-text">Members ({chat.members.length})</span>
+            </button>
+          )}
           <button
             type="button"
             className="list-row"
@@ -320,7 +338,7 @@ export default function GroupChat() {
           >
             <BellOff className="row-icon" size={20} /> <span className="row-text">{muted ? 'Unmute' : 'Mute'} notifications</span>
           </button>
-          <button type="button" className="list-row danger" onClick={() => { setMenu(false); nav.go(`/report?plan=${chat.planId}`); }}>
+          <button type="button" className="list-row danger" onClick={() => { setMenu(false); nav.go(direct ? `/report?person=${direct.id}` : `/report?plan=${chat.planId}`); }}>
             <Flag className="row-icon" size={20} /> <span className="row-text">Report a concern</span>
           </button>
           {plan && myRole(state, plan) === 'joined' && (
