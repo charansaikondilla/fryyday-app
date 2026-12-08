@@ -26,7 +26,6 @@ function freshState(keep = {}) {
     votes: {},
     views: {},
     swipes: {},
-    matches: [],
     ...keep,
   };
 }
@@ -68,9 +67,8 @@ function restore(key) {
       ...saved,
       votes: saved.votes && typeof saved.votes === 'object' ? saved.votes : {},
       views: saved.views && typeof saved.views === 'object' ? saved.views : {},
-      // People deck (added later): who you swiped on and who you matched with.
+      // Plan cards deck (added later): which cards were swiped.
       swipes: saved.swipes && typeof saved.swipes === 'object' ? saved.swipes : {},
-      matches: Array.isArray(saved.matches) ? saved.matches : [],
     });
   } catch {
     return null;
@@ -816,25 +814,18 @@ export function StoreProvider({ children }) {
         });
       },
 
-      /* people deck */
-      /** Record a swipe. Returns true when a like / super like becomes a match. */
-      swipe(personId, dir) {
-        const s0 = stateRef.current;
-        const isLike = dir === 'like' || dir === 'super';
-        const matched = isLike && !s0.blocked.includes(personId) && (dir === 'super' || !!PROFILES[personId]?.likesYou);
+      /* plan cards deck (Discover) */
+      /** Remember that a card was swiped (key is "plan:<id>"). */
+      swipe(cardKey, dir) {
         set((s) => {
           if (!s.swipes) s.swipes = {};
-          if (!Array.isArray(s.matches)) s.matches = [];
-          s.swipes[personId] = dir;
-          if (matched && !s.matches.includes(personId)) s.matches.unshift(personId);
+          s.swipes[cardKey] = dir;
         });
-        haptic(isLike ? 14 : 8);
-        return matched;
+        haptic(dir === 'join' ? 14 : 8);
       },
-      undoSwipe(personId) {
+      undoSwipe(cardKey) {
         set((s) => {
-          if (s.swipes) delete s.swipes[personId];
-          if (Array.isArray(s.matches)) s.matches = s.matches.filter((x) => x !== personId);
+          if (s.swipes) delete s.swipes[cardKey];
         });
       },
       resetSwipes() {
@@ -847,7 +838,6 @@ export function StoreProvider({ children }) {
         const chatId = dmId(personId);
         if (stateRef.current.chats[chatId]) return chatId;
         const person = getPerson(stateRef.current, personId);
-        const matched = (stateRef.current.matches || []).includes(personId);
         set((s) => {
           if (s.chats[chatId]) return;
           s.chats[chatId] = {
@@ -856,12 +846,12 @@ export function StoreProvider({ children }) {
             title: person.name,
             members: [personId, ME],
             unread: 0,
-            messages: [sys(matched ? `You matched with ${firstName(person.name)} 💛` : `Say hi to ${firstName(person.name)} 👋`)],
+            messages: [sys(`Say hi to ${firstName(person.name)} 👋`)],
           };
         });
-        // They say hello first a moment later, if they like you.
+        // Friendly members say hello first a moment later.
         const hello = PROFILES[personId];
-        if (hello?.icebreaker && (matched || hello.likesYou)) {
+        if (hello?.icebreaker && hello.likesYou) {
           schedule(() => setTyping((t) => ({ ...t, [chatId]: personId })), 1500);
           schedule(() => {
             setTyping((t) => {

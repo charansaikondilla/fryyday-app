@@ -8,14 +8,12 @@ import {
   Check,
   Flag,
   GraduationCap,
-  Heart,
   Languages,
   MapPin,
   MessageCircle,
   Sparkles,
   Star,
   UserPlus,
-  X,
 } from 'lucide-react';
 import { ACTIVITIES } from '../data/catalog';
 import { personDetails } from '../data/profiles';
@@ -93,7 +91,7 @@ export default function PersonProfile() {
   const { id } = useParams();
   const nav = useNav();
   const toast = useToast();
-  const { state, sendFriendRequest, acceptFriend, block, unblock, swipe, openDirectChat } = useStore();
+  const { state, sendFriendRequest, acceptFriend, block, unblock, openDirectChat } = useStore();
   const base = getPerson(state, id);
   const person = personDetails(id);
   if (!person || !base || base.name === 'Member') return <NotFound what="profile" />;
@@ -101,28 +99,12 @@ export default function PersonProfile() {
   const sent = state.sentFriendRequests.includes(id);
   const incoming = state.friendRequests.includes(id);
   const blocked = state.blocked.includes(id);
-  const swiped = state.swipes?.[id];
-  const matched = (state.matches || []).includes(id);
   const hosting = Object.values(state.plans).filter((p) => p.hostId === id && p.status === 'upcoming');
   const name = firstName(person.name);
 
   const message = () => {
     const chatId = openDirectChat(id);
     nav.go(`/chat/${chatId}`);
-  };
-
-  const react = (dir) => {
-    const isMatch = swipe(id, dir);
-    if (dir === 'nope') {
-      toast.show({ title: `Passed on ${name}`, icon: 'check' });
-      nav.back('/discover');
-      return;
-    }
-    toast.show(
-      isMatch
-        ? { title: 'It’s a match! 💛', body: `You and ${name} liked each other.`, avatar: person.avatar, icon: 'heart' }
-        : { title: 'Like sent', body: `${name} will see your profile.`, avatar: person.avatar, icon: 'heart' },
-    );
   };
 
   return (
@@ -136,19 +118,9 @@ export default function PersonProfile() {
       footer={
         blocked ? null : (
           <div className="pp-footer">
-            {!swiped && (
-              <motion.button type="button" className="deck-btn nope sm-lg" aria-label={`Pass on ${name}`} onClick={() => react('nope')} whileTap={{ scale: 0.85 }}>
-                <X size={26} strokeWidth={3} />
-              </motion.button>
-            )}
             <button type="button" className="btn btn-primary btn-lg grow shine" onClick={message}>
               <MessageCircle size={20} strokeWidth={2.4} /> Message {name}
             </button>
-            {!swiped && (
-              <motion.button type="button" className="deck-btn like sm-lg" aria-label={`Like ${name}`} onClick={() => react('like')} whileTap={{ scale: 0.85 }}>
-                <Heart size={26} strokeWidth={2.6} fill="currentColor" />
-              </motion.button>
-            )}
           </div>
         )
       }
@@ -157,12 +129,6 @@ export default function PersonProfile() {
 
       <motion.div variants={stagger(0.06)} initial="hidden" animate="show">
         <motion.div variants={fadeUp} className="row gap-8 mt-16" style={{ flexWrap: 'wrap' }}>
-          {matched && (
-            <span className="pill pill-soft">
-              <Heart size={13} strokeWidth={2.4} fill="currentColor" /> Matched
-            </span>
-          )}
-          {swiped && !matched && swiped !== 'nope' && <span className="pill pill-muted">You liked {name}</span>}
           {person.rating && (
             <span className="pill pill-soft">
               <Star size={13} strokeWidth={2.4} fill="currentColor" /> {person.rating}
