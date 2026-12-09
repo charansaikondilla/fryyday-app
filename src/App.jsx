@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { AnimatePresence, motion, useIsPresent } from 'framer-motion';
-import { HashRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
-import { setupPath, StoreProvider, useStore } from './context/StoreContext';
+import { discoverPlans, setupPath, StoreProvider, useStore } from './context/StoreContext';
 import DeviceFrame from './components/DeviceFrame';
 import TabBar from './components/TabBar';
 import OfflineOverlay from './components/OfflineOverlay';
@@ -15,7 +15,6 @@ import Welcome from './screens/Welcome';
 import { AuthPhone } from './screens/Auth';
 import { SetupProfile, SetupInterests, SetupArea } from './screens/Setup';
 import Home from './screens/Home';
-import Discover from './screens/Discover';
 import PlanDetails from './screens/PlanDetails';
 import Waitlist from './screens/Waitlist';
 import { CreatePlan, ReviewPlan } from './screens/CreatePlan';
@@ -123,6 +122,15 @@ function SetupOnly({ children }) {
   return children;
 }
 
+/** Discover is gone — old links go straight to a plan (a category link opens the first plan of that kind). */
+function DiscoverRedirect() {
+  const { state } = useStore();
+  const [params] = useSearchParams();
+  const filter = params.get('filter');
+  const match = filter ? discoverPlans(state, { filter }).find((p) => p.status === 'upcoming') : null;
+  return <Navigate to={`/plan/${match ? match.id : 'p-coffee'}`} replace />;
+}
+
 const authed = (el) => <RequireAuth>{el}</RequireAuth>;
 const setup = (el) => <SetupOnly>{el}</SetupOnly>;
 const guest = (el) => <GuestOnly>{el}</GuestOnly>;
@@ -139,7 +147,7 @@ function AppRoutes({ location }) {
       <Route path="/setup/area" element={setup(<SetupArea />)} />
 
       <Route path="/home" element={authed(<Home />)} />
-      <Route path="/discover" element={authed(<Discover />)} />
+      <Route path="/discover" element={<DiscoverRedirect />} />
       <Route path="/inbox" element={authed(<Inbox />)} />
       <Route path="/profile" element={authed(<Profile />)} />
 

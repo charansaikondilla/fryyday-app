@@ -34,7 +34,6 @@ import Logo from '../components/Logo';
 import { Screen, TopBar } from '../components/Screen';
 import { Avatar, Radio, Sheet, Toggle } from '../components/ui';
 import { OFFLINE_PREVIEW_EVENT } from '../components/OfflineOverlay';
-import { IMG } from '../data/images';
 
 function Row({ icon: Icon, label, value, onClick, danger, sub }) {
   return (
@@ -155,10 +154,10 @@ export function Settings() {
    Appearance — theme + home layout
    -------------------------------------------------------------------------- */
 const LAYOUTS = [
-  { id: 'grid', label: 'Activity grid', sub: 'Big tiles for every mood', img: IMG['tile-coffee'] },
-  { id: 'picks', label: 'Today’s picks', sub: 'A featured plan for today', img: IMG['coffee-crew'] },
-  { id: 'quick', label: 'Quick start', sub: '“Free for an hour?” shortcut', img: IMG['daily-bean'] },
-  { id: 'circle', label: 'Your circle', sub: 'Friends and invites first', img: IMG['people-walk'] },
+  { id: 'grid', label: 'Activity grid', sub: 'Big tiles for every mood', emoji: '🧩' },
+  { id: 'picks', label: 'Today’s picks', sub: 'A featured plan for today', emoji: '⭐' },
+  { id: 'quick', label: 'Quick start', sub: '“Free for an hour?” shortcut', emoji: '⚡' },
+  { id: 'circle', label: 'Your circle', sub: 'Friends and invites first', emoji: '👯' },
 ];
 
 export function Appearance() {
@@ -212,7 +211,7 @@ export function Appearance() {
                 toast.show({ title: `Home: ${l.label}`, body: 'Open the Home tab to see it.', icon: 'check', to: '/home' });
               }}
             >
-              <img src={l.img} alt="" className="layout-thumb" />
+              <span className="layout-thumb layout-emoji" aria-hidden="true">{l.emoji}</span>
               <span className="grow">
                 {l.label}
                 <small className="t-cap" style={{ display: 'block', marginTop: 2 }}>

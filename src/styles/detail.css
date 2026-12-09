@@ -622,3 +622,44 @@
 .pd-screen .vote-panel {
   margin-top: 16px;
 }
+
+/* Emoji pictures ------------------------------------------------------------ */
+.img-emoji {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  background:
+    radial-gradient(90% 90% at 25% 15%, var(--accent-soft), transparent 70%),
+    linear-gradient(135deg, var(--surface-2), var(--surface-3));
+}
+
+.img-emoji::before {
+  display: none;
+}
+
+.img-emoji-glyph {
+  font-size: min(58cqh, 58cqw);
+  line-height: 1;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.18));
+  user-select: none;
+}
+
+.avatar-emoji {
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  background: radial-gradient(120% 120% at 20% 10%, var(--accent-soft), transparent 70%), var(--surface-3);
+  user-select: none;
+}
+
+.layout-emoji {
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  background: var(--accent-soft);
+}
+
+.pd-hero .img-emoji-glyph {
+  transform: translateY(-16%);
+  font-size: min(54cqh, 54cqw);
+}

@@ -159,8 +159,7 @@ function StageSide() {
 const JUMPS = [
   { label: 'Welcome', to: '/welcome' },
   { label: 'Home', to: '/home', auth: true },
-  { label: 'Discover · map', to: '/discover?view=map', auth: true },
-  { label: 'Plan details', to: '/plan/p-coffee', auth: true },
+  { label: 'Search · plans', to: '/plan/p-coffee', auth: true },
   { label: 'Create a plan', to: '/create', auth: true },
   { label: 'Inbox requests', to: '/inbox', auth: true },
   { label: 'Group chat', to: '/chat/c-satcoffee', auth: true },

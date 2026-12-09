@@ -3,44 +3,19 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls } from 'framer-motion';
 import { Check, ChevronDown, MapPin, Minus, Plus, X } from 'lucide-react';
 import { ACTIVITY_ICONS } from './icons';
-import { cx, initials } from '../lib/utils';
+import { cx } from '../lib/utils';
+import { ACTIVITY_EMOJI, personEmoji } from '../lib/emoji';
 
 /* --------------------------------------------------------------------------
    Image with shimmer placeholder, fade-in and graceful fallback
    -------------------------------------------------------------------------- */
-export function Img({ src, alt = '', className, style, scrim = false, activity, children, eager = false }) {
-  const [state, setState] = useState(src ? 'loading' : 'error');
-  const ref = useRef(null);
-
-  useEffect(() => {
-    setState(src ? 'loading' : 'error');
-  }, [src]);
-
-  useEffect(() => {
-    const img = ref.current;
-    if (img && img.complete && img.naturalWidth > 0) setState('loaded');
-  }, [src]);
-
-  const Icon = ACTIVITY_ICONS[activity] || ACTIVITY_ICONS.coffee;
+export function Img({ className, style, scrim = false, activity, emoji, children }) {
+  const glyph = emoji || ACTIVITY_EMOJI[activity] || '✨';
   return (
-    <div className={cx('img', state === 'loaded' && 'is-loaded', scrim && 'img-scrim', className)} style={style}>
-      {src && state !== 'error' && (
-        <img
-          ref={ref}
-          src={src}
-          alt={alt}
-          loading={eager ? 'eager' : 'lazy'}
-          decoding="async"
-          draggable={false}
-          onLoad={() => setState('loaded')}
-          onError={() => setState('error')}
-        />
-      )}
-      {state === 'error' && (
-        <div className="img-fallback">
-          <Icon size={34} strokeWidth={2} />
-        </div>
-      )}
+    <div className={cx('img img-emoji', scrim && 'img-scrim', className)} style={style} data-activity={activity || 'none'}>
+      <span className="img-emoji-glyph" role="img" aria-hidden="true">
+        {glyph}
+      </span>
       {children}
     </div>
   );
@@ -50,20 +25,19 @@ export function Img({ src, alt = '', className, style, scrim = false, activity, 
    Avatars
    -------------------------------------------------------------------------- */
 export function Avatar({ person, size = 44, ring = false, square = false, className, online = false }) {
-  const src = person?.avatar;
-  const [broken, setBroken] = useState(false);
-  const style = { width: size, height: size, fontSize: Math.round(size * 0.38) };
-  if (!src || broken) {
+  const style = { width: size, height: size, fontSize: Math.round(size * 0.5) };
+  // Only your own uploaded profile photo is ever shown as a picture; everyone else is an emoji.
+  if (person?.isMe && person?.avatar) {
     return (
-      <span className={cx('avatar avatar-mono', ring && 'avatar-ring', square && 'square', className)} style={style} aria-label={person?.name}>
-        {initials(person?.name || '?')}
+      <span className={cx('avatar', ring && 'avatar-ring', square && 'square', className)} style={style}>
+        <img src={person.avatar} alt={person?.name || ''} draggable={false} />
         {online && <span className="online-dot" />}
       </span>
     );
   }
   return (
-    <span className={cx('avatar', ring && 'avatar-ring', square && 'square', className)} style={style}>
-      <img src={src} alt={person?.name || ''} draggable={false} onError={() => setBroken(true)} />
+    <span className={cx('avatar avatar-emoji', ring && 'avatar-ring', square && 'square', className)} style={style} role="img" aria-label={person?.name}>
+      {personEmoji(person)}
       {online && <span className="online-dot" />}
     </span>
   );

@@ -36,7 +36,6 @@ import { getPerson, myRole, spotsLeft, useStore, ME } from '../context/StoreCont
 import { useToast } from '../context/ToastContext';
 import { useStatusTone } from '../context/FrameContext';
 import { personDetails } from '../data/profiles';
-import { IMG } from '../data/images';
 import { daysFromToday, formatDay, formatTime, formatWhen } from '../lib/dates';
 import { useNav } from '../lib/nav';
 import { fadeUp, stagger } from '../lib/motion';
@@ -52,13 +51,13 @@ const EXPECT = {
   default: [[Smile, 'Good vibes'], [Users, 'New people'], [MessageCircle, 'Casual chats'], [Sparkles, 'Fun times']],
 };
 const GALLERY = {
-  coffee: ['latte-closeup', 'friends-cafe', 'cafe-table', 'cafe-terrace'],
-  walk: ['sunset-walk', 'park-friends', 'park-path', 'evening-walk'],
-  pickleball: ['pickleball-court', 'pickleball-player', 'people-pickleball', 'tile-pickleball'],
-  sports: ['pickleball-court', 'pickleball-player', 'people-pickleball', 'tile-pickleball'],
-  movies: ['popcorn', 'people-movies', 'tile-movies'],
-  food: ['people-food', 'tile-food', 'cafe-table'],
-  default: ['friends-cafe', 'coffee-crew', 'cafe-terrace'],
+  coffee: ['☕', '🧁', '🥐', '🫶'],
+  walk: ['🌅', '🌳', '👟', '🍃'],
+  pickleball: ['🏓', '🏆', '🎾', '🙌'],
+  sports: ['🏸', '🏆', '🏃', '🙌'],
+  movies: ['🍿', '🎬', '🎟️', '🥤'],
+  food: ['🍜', '🍕', '🥗', '🍰'],
+  default: ['🎉', '🙌', '😄', '✨'],
 };
 const REVIEWERS = ['meera', 'rohit', 'megha', 'rahul'];
 const REVIEW_NAMES = { meera: 'Meera J.', rohit: 'Rohit N.', megha: 'Megha S.', rahul: 'Rahul V.' };
@@ -128,7 +127,7 @@ export default function PlanDetails() {
   const hostVerified = Boolean(hostInfo?.verified) || host.isMe;
   const canSeeGuests = role === 'host' || role === 'joined';
   const expect = EXPECT[plan.activity] || EXPECT.default;
-  const gallery = (GALLERY[plan.activity] || GALLERY.default).map((k) => IMG[k]).filter(Boolean);
+  const gallery = GALLERY[plan.activity] || GALLERY.default;
   const reviewsList = REVIEWERS.filter((rid) => rid !== plan.hostId)
     .slice(0, 3)
     .map((rid, i) => ({ id: rid, person: getPerson(state, rid), name: REVIEW_NAMES[rid] || getPerson(state, rid).name, text: REVIEW_TEXT[i], when: ['2 weeks ago', '1 month ago', '2 months ago'][i] }));
@@ -235,7 +234,7 @@ export default function PlanDetails() {
     }
     return (
       <div className="pd-cta">
-        <button type="button" className="pd-round lg" aria-label="Not for me" onClick={() => nav.back('/discover')}>
+        <button type="button" className="pd-round lg" aria-label="Not for me" onClick={() => nav.back('/home')}>
           <X size={22} strokeWidth={2.4} />
         </button>
         {left > 0 ? (
@@ -292,7 +291,7 @@ export default function PlanDetails() {
             </span>
           </div>
           <div className="pd-nav">
-            <button type="button" className="pd-round" aria-label="Back" onClick={() => nav.back('/discover')}>
+            <button type="button" className="pd-round" aria-label="Back" onClick={() => nav.back('/home')}>
               <ArrowLeft size={21} strokeWidth={2.3} />
             </button>
             <div className="row gap-10">
@@ -443,7 +442,7 @@ export default function PlanDetails() {
           <h3 className="pd-h">Glimpses from past meetups</h3>
           <div className="pd-gallery" ref={galRef} onScroll={(e) => setGalIdx(Math.round(e.currentTarget.scrollLeft / 150))}>
             {gallery.map((src, i) => (
-              <Img key={src + i} src={src} alt="" className="pd-shot" />
+              <Img key={i} emoji={gallery[i]} className="pd-shot" />
             ))}
           </div>
           <div className="pd-dots" aria-hidden="true">

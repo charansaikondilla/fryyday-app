@@ -1,7 +1,6 @@
 import { motion } from 'framer-motion';
 import { ArrowRight, Coffee, Sparkles } from 'lucide-react';
 import { setupPath, useStore } from '../context/StoreContext';
-import { IMG } from '../data/images';
 import { useStatusTone } from '../context/FrameContext';
 import { useNav } from '../lib/nav';
 import { EASE } from '../lib/motion';
@@ -39,7 +38,7 @@ export default function Welcome() {
           animate={{ scale: 1.04 }}
           transition={{ duration: 6, ease: 'easeOut' }}
         >
-          <Img src={IMG['welcome-hero']} alt="Friends high-fiving over coffee" eager style={{ position: 'absolute', inset: 0 }} />
+          <Img emoji="🙌" style={{ position: 'absolute', inset: 0 }} />
         </motion.div>
         <div className="welcome-hero-shade" />
         <motion.span

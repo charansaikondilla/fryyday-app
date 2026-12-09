@@ -69,8 +69,8 @@ export default function DynamicIsland() {
               }}
             >
               {current.avatar ? (
-                <span className="avatar" style={{ width: 42, height: 42 }}>
-                  <img src={current.avatar} alt="" />
+                <span className="avatar avatar-emoji" style={{ width: 42, height: 42, fontSize: 22 }} aria-hidden="true">
+                  🙂
                 </span>
               ) : (
                 <span className={cx('island-icon', current.tone === 'danger' && 'danger')}>

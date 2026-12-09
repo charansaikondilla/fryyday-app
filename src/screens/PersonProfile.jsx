@@ -112,7 +112,7 @@ export default function PersonProfile() {
       glow={false}
       overlay={
         <div className="pp-topbar">
-          <BackButton to="/discover" glass />
+          <BackButton to="/home" glass />
         </div>
       }
       footer={
