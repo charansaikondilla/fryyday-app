@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -39,6 +39,7 @@ import { personDetails } from '../data/profiles';
 import { daysFromToday, formatDay, formatTime, formatWhen } from '../lib/dates';
 import { useNav } from '../lib/nav';
 import { fadeUp, stagger } from '../lib/motion';
+import PeopleStanding from '../components/PeopleStanding';
 import VoteControl, { VoteSummary, ViewCount } from '../components/Vote';
 import { cx, downloadFile, firstName, mapsUrl, openExternal, planToIcs, shareOrCopy } from '../lib/utils';
 import Logo from '../components/Logo';
@@ -49,15 +50,6 @@ const EXPECT = {
   coffee: [[Coffee, 'Good coffee'], [Users, 'New people'], [MessageCircle, 'Casual chats'], [Sparkles, 'Chill vibes']],
   walk: [[Sparkles, 'Fresh air'], [Users, 'New people'], [MessageCircle, 'Easy chats'], [Smile, 'Good vibes']],
   default: [[Smile, 'Good vibes'], [Users, 'New people'], [MessageCircle, 'Casual chats'], [Sparkles, 'Fun times']],
-};
-const GALLERY = {
-  coffee: ['☕', '🧁', '🥐', '🫶'],
-  walk: ['🌅', '🌳', '👟', '🍃'],
-  pickleball: ['🏓', '🏆', '🎾', '🙌'],
-  sports: ['🏸', '🏆', '🏃', '🙌'],
-  movies: ['🍿', '🎬', '🎟️', '🥤'],
-  food: ['🍜', '🍕', '🥗', '🍰'],
-  default: ['🎉', '🙌', '😄', '✨'],
 };
 const REVIEWERS = ['meera', 'rohit', 'megha', 'rahul'];
 const REVIEW_NAMES = { meera: 'Meera J.', rohit: 'Rohit N.', megha: 'Megha S.', rahul: 'Rahul V.' };
@@ -94,9 +86,7 @@ export default function PlanDetails() {
   const [hostOpen, setHostOpen] = useState(false);
   const [note, setNote] = useState(QUICK[0]);
   const [reason, setReason] = useState('');
-  const [galIdx, setGalIdx] = useState(0);
   const [allReviews, setAllReviews] = useState(false);
-  const galRef = useRef(null);
   useStatusTone('auto');
 
   useEffect(() => {
@@ -127,7 +117,6 @@ export default function PlanDetails() {
   const hostVerified = Boolean(hostInfo?.verified) || host.isMe;
   const canSeeGuests = role === 'host' || role === 'joined';
   const expect = EXPECT[plan.activity] || EXPECT.default;
-  const gallery = GALLERY[plan.activity] || GALLERY.default;
   const reviewsList = REVIEWERS.filter((rid) => rid !== plan.hostId)
     .slice(0, 3)
     .map((rid, i) => ({ id: rid, person: getPerson(state, rid), name: REVIEW_NAMES[rid] || getPerson(state, rid).name, text: REVIEW_TEXT[i], when: ['2 weeks ago', '1 month ago', '2 months ago'][i] }));
@@ -439,17 +428,9 @@ export default function PlanDetails() {
         </motion.section>
 
         <motion.section variants={fadeUp} className="pd-sec">
-          <h3 className="pd-h">Glimpses from past meetups</h3>
-          <div className="pd-gallery" ref={galRef} onScroll={(e) => setGalIdx(Math.round(e.currentTarget.scrollLeft / 150))}>
-            {gallery.map((src, i) => (
-              <Img key={i} emoji={gallery[i]} className="pd-shot" />
-            ))}
-          </div>
-          <div className="pd-dots" aria-hidden="true">
-            {gallery.map((_, i) => (
-              <i key={i} className={i === Math.min(galIdx, gallery.length - 1) ? 'on' : ''} />
-            ))}
-          </div>
+          <h3 className="pd-h">Rate the people</h3>
+          <p className="pd-p">Give a +1 or −1, and see who has missed meetups before.</p>
+          <PeopleStanding plan={plan} host={host} attendees={attendees} isHost={role === 'host'} onOpen={(p) => nav.go(`/person/${p.id}`)} />
         </motion.section>
 
         <motion.section variants={fadeUp} className="pd-sec">

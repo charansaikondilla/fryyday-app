@@ -45,6 +45,14 @@ export function defaultSettings() {
 }
 
 /** All the "live" demo data, generated relative to right now so it never goes stale. */
+/** Past-meetup attendance for the demo data (kept in the saved state, so a host can edit it). */
+export function seedAttendance() {
+  return {
+    'p-boardgames': { [ME]: 'attended', rohit: 'attended', diya: 'attended', sid: 'missed', megha: 'attended' },
+    'p-sunrise': { [ME]: 'attended', meera: 'attended', rohan: 'missed', karthik: 'attended' },
+  };
+}
+
 export function createSeed() {
   const now = Date.now();
   const sat = daysUntil(6);
@@ -382,6 +390,10 @@ export function createSeed() {
     sentFriendRequests: [],
     invited: {},
     checkins: {},
+    // Who showed up to which meetup: { planId: { personId: 'attended' | 'missed' } }
+    attendance: seedAttendance(),
+    // Your +1 / -1 on each person: { personId: 1 | -1 }
+    personVotes: {},
     reviews: { 'p-sunrise': { rating: 5, tags: ['Friendly host', 'Great conversation'], text: '', at: at(-6, '09:00') } },
     blocked: [],
     reports: [],

@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useParams } from 'react-router-dom';
 import {
   BadgeCheck,
@@ -26,36 +25,15 @@ import { BackButton, Screen } from '../components/Screen';
 import { PlanRow } from '../components/PlanCards';
 import { ACTIVITY_ICONS } from '../components/icons';
 import { NotFound } from './PlanDetails';
+import { PersonVote, Standing } from '../components/PeopleStanding';
+import { personEmoji } from '../lib/emoji';
 
 function Gallery({ person }) {
-  const [i, setI] = useState(0);
-  const photos = person.photos;
-  const go = (d) => setI((v) => (v + d + photos.length) % photos.length);
   return (
-    <div className="pp-gallery">
-      <AnimatePresence initial={false}>
-        <motion.img
-          key={photos[i]}
-          src={photos[i]}
-          alt={`${person.name}, photo ${i + 1} of ${photos.length}`}
-          draggable={false}
-          initial={{ opacity: 0, scale: 1.04 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.35 }}
-        />
-      </AnimatePresence>
-      {photos.length > 1 && (
-        <>
-          <div className="swipe-bars">
-            {photos.map((p, n) => (
-              <span key={p} className={cx('swipe-bar', n === i && 'on')} />
-            ))}
-          </div>
-          <button type="button" className="pp-tap left" aria-label="Previous photo" onClick={() => go(-1)} />
-          <button type="button" className="pp-tap right" aria-label="Next photo" onClick={() => go(1)} />
-        </>
-      )}
+    <div className="pp-gallery pp-emoji-hero">
+      <span className="pp-emoji" role="img" aria-label={person.name}>
+        {personEmoji(person)}
+      </span>
       <div className="swipe-scrim" />
       <div className="pp-hero-text">
         <h1 className="swipe-name">
@@ -144,6 +122,14 @@ export default function PersonProfile() {
             <p className="t-body">{person.bio}</p>
           </motion.section>
         )}
+
+        <motion.section variants={fadeUp} className="pp-card mt-12">
+          <h3 className="pp-h">Reliability</h3>
+          <div className="row gap-8" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+            <Standing personId={id} defaultOpen />
+            <PersonVote personId={id} />
+          </div>
+        </motion.section>
 
         <motion.section variants={fadeUp} className="pp-card mt-12">
           <h3 className="pp-h">Details</h3>

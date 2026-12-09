@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ACTIVITIES, PEOPLE, REPLIES, resolveVenue } from '../data/catalog';
-import { createSeed, defaultSettings, defaultUser, ME, STATE_VERSION } from '../data/seed';
+import { createSeed, defaultSettings, defaultUser, ME, seedAttendance, STATE_VERSION } from '../data/seed';
 import { PROFILES } from '../data/profiles';
 import { at, DAY, dayKey, daysFromToday, isWeekend, startOfDay } from '../lib/dates';
 import { load, remove, save } from '../lib/storage';
@@ -26,6 +26,7 @@ function freshState(keep = {}) {
     votes: {},
     views: {},
     swipes: {},
+    personVotes: {},
     ...keep,
   };
 }
@@ -69,6 +70,9 @@ function restore(key) {
       views: saved.views && typeof saved.views === 'object' ? saved.views : {},
       // Plan cards deck (added later): which cards were swiped.
       swipes: saved.swipes && typeof saved.swipes === 'object' ? saved.swipes : {},
+      // People +1/-1 and meetup attendance (added later) — older saves get the demo history.
+      personVotes: saved.personVotes && typeof saved.personVotes === 'object' ? saved.personVotes : {},
+      attendance: saved.attendance && typeof saved.attendance === 'object' ? saved.attendance : seedAttendance(),
     });
   } catch {
     return null;
@@ -255,6 +259,40 @@ export function voteTally(state, plan) {
   const downs = base.downs + (mine === -1 ? 1 : 0);
   const total = ups + downs;
   return { ups, downs, score: ups - downs, mine, percent: total ? Math.round((ups / total) * 100) : 0 };
+}
+
+/* ---------- people: +1 / -1 and missed meetings ---------- */
+
+/** Everything the app knows about how reliable and well-liked a person is. */
+export function personStanding(state, personId) {
+  const h = hashId(`person:${personId}`);
+  const isMe = personId === ME;
+  const baseUps = isMe ? 0 : 5 + (h % 38);
+  const baseDowns = isMe ? 0 : (h >>> 8) % 4;
+  const mine = state.personVotes?.[personId] === 1 ? 1 : state.personVotes?.[personId] === -1 ? -1 : 0;
+  const ups = baseUps + (mine === 1 ? 1 : 0);
+  const downs = baseDowns + (mine === -1 ? 1 : 0);
+
+  let attended = isMe ? 0 : 2 + ((h >>> 4) % 14);
+  const missedList = [];
+  Object.entries(state.attendance || {}).forEach(([planId, rec]) => {
+    const plan = state.plans[planId];
+    const status = rec?.[personId];
+    if (status === 'attended') attended += 1;
+    if (status === 'missed' && plan) missedList.push({ planId, title: plan.title, at: plan.start, venue: plan.venue });
+  });
+  missedList.sort((a, b) => b.at - a.at);
+  const total = attended + missedList.length;
+  return {
+    ups,
+    downs,
+    score: ups - downs,
+    mine,
+    attended,
+    missed: missedList.length,
+    missedList,
+    showUp: total ? Math.round((attended / total) * 100) : 100,
+  };
 }
 
 /* ---------- views ---------- */
@@ -801,6 +839,36 @@ export function StoreProvider({ children }) {
         });
         haptic(next ? 10 : 6);
         return next;
+      },
+
+      /* people — +1 (dir 1) or -1 (dir -1); tapping the same one again removes it */
+      votePerson(personId, dir) {
+        const s0 = stateRef.current;
+        if (personId === ME || (dir !== 1 && dir !== -1)) return 0;
+        const next = s0.personVotes?.[personId] === dir ? 0 : dir;
+        set((s) => {
+          if (!s.personVotes) s.personVotes = {};
+          if (next) s.personVotes[personId] = next;
+          else delete s.personVotes[personId];
+        });
+        haptic(next ? 10 : 6);
+        return next;
+      },
+
+      /* attendance — only the host, once the plan has started. status: 'attended' | 'missed' | null (clear) */
+      markAttendance(planId, personId, status) {
+        const s0 = stateRef.current;
+        const plan = s0.plans[planId];
+        if (!plan || plan.hostId !== ME || !plan.attendees.includes(personId)) return false;
+        if (plan.status !== 'past' && plan.start > Date.now()) return false;
+        set((s) => {
+          if (!s.attendance) s.attendance = {};
+          if (!s.attendance[planId]) s.attendance[planId] = {};
+          if (status === 'attended' || status === 'missed') s.attendance[planId][personId] = status;
+          else delete s.attendance[planId][personId];
+        });
+        haptic(8);
+        return true;
       },
 
       /* views — counts once per person per plan; hosts don't add views to their own plans */
