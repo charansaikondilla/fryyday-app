@@ -104,7 +104,7 @@ export function listAccounts() {
     .map((a) => {
       const saved = load(stateKeyFor(a.id), null);
       const name = saved?.user?.name?.trim() || '';
-      return { id: a.id, phone: a.phone || '', createdAt: a.createdAt || 0, name };
+      return { id: a.id, phone: a.phone || '', email: a.google?.email || '', createdAt: a.createdAt || 0, name };
     });
 }
 
@@ -141,6 +141,7 @@ export function changePassword(accountId, current, next) {
   const list = all();
   const acc = list.find((a) => a.id === accountId);
   if (!acc) return { ok: false, error: 'Account not found on this device.' };
+  if (!acc.hash) return { ok: false, error: 'This account signs in with Google, so it has no password.' };
   if (hashPassword(current, acc.salt) !== acc.hash) return { ok: false, error: 'Current password is wrong.' };
   const problem = passwordProblem(next);
   if (problem) return { ok: false, error: problem };
@@ -156,4 +157,24 @@ export function deleteAccountRecord(accountId) {
     all().filter((a) => a.id !== accountId),
   );
   remove(stateKeyFor(accountId));
+}
+
+/* ---------- Google sign-in ---------- */
+
+export function findByGoogle(sub) {
+  return sub ? all().find((a) => a.google?.sub === sub) || null : null;
+}
+
+/**
+ * Find or create the account for a verified Google identity ({ sub, email, name }).
+ * @returns {{ ok: true, account, isNew: boolean } | { ok: false, error: string }}
+ */
+export function googleAccount(profile) {
+  if (!profile?.sub) return { ok: false, error: 'Google did not return an account. Please try again.' };
+  const existing = findByGoogle(profile.sub);
+  if (existing) return { ok: true, account: existing, isNew: false };
+  const salt = randomSalt();
+  const account = { id: `acc-${salt.slice(0, 12)}`, phone: '', google: { sub: profile.sub, email: profile.email || '' }, createdAt: Date.now() };
+  if (!save(ACCOUNTS_KEY, [...all(), account])) return { ok: false, error: 'Couldn’t save on this device. Free up storage and try again.' };
+  return { ok: true, account, isNew: true };
 }

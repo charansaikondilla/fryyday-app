@@ -4,7 +4,8 @@ import { createSeed, defaultSettings, defaultUser, ME, seedAttendance, STATE_VER
 import { PROFILES } from '../data/profiles';
 import { at, DAY, dayKey, daysFromToday, isWeekend, startOfDay } from '../lib/dates';
 import { load, remove, save } from '../lib/storage';
-import { createAccount, deleteAccountRecord, stateKeyFor, verifyLogin } from '../lib/accounts';
+import { createAccount, deleteAccountRecord, googleAccount, stateKeyFor, verifyLogin } from '../lib/accounts';
+import { MAX_GALLERY_PHOTOS } from '../lib/photos';
 import { firstName, haptic, pick, uid } from '../lib/utils';
 import { useToast } from './ToastContext';
 
@@ -66,6 +67,7 @@ function restore(key) {
     // Same for `views` (added later).
     return rebase({
       ...saved,
+      user: { ...defaultUser(), ...saved.user, photos: Array.isArray(saved.user?.photos) ? saved.user.photos.filter((x) => typeof x === 'string').slice(0, MAX_GALLERY_PHOTOS) : [] },
       votes: saved.votes && typeof saved.votes === 'object' ? saved.votes : {},
       views: saved.views && typeof saved.views === 'object' ? saved.views : {},
       // Plan cards deck (added later): which cards were swiped.
@@ -93,8 +95,8 @@ function initState() {
 function persist(state) {
   const key = keyFor(state);
   if (!save(key, state)) {
-    // Storage full (e.g. a very large photo) — save without the photo.
-    save(key, { ...state, user: { ...state.user, photo: null } });
+    // Storage full — drop the gallery first, then the profile photo, so the rest of the data is never lost.
+    if (!save(key, { ...state, user: { ...state.user, photos: [] } })) save(key, { ...state, user: { ...state.user, photos: [], photo: null } });
   }
 }
 
@@ -552,6 +554,37 @@ export function StoreProvider({ children }) {
         save(SESSION_KEY, id);
         setState(next);
         return { ok: true, onboarded: !!next.session.onboarded, name: next.user.name, setupPath: setupPath(next) };
+      },
+      /** Sign in (or sign up) with a verified Google identity { sub, email, name }. */
+      googleSignIn(profile) {
+        const res = googleAccount(profile);
+        if (!res.ok) return res;
+        const id = res.account.id;
+        persist(stateRef.current);
+        clearTimers();
+        const saved = res.isNew ? null : restore(stateKeyFor(id));
+        const next = saved
+          ? { ...saved, session: { ...saved.session, loggedIn: true, accountId: id } }
+          : freshState({
+              session: { loggedIn: true, onboarded: false, accountId: id },
+              user: { ...defaultUser(), name: (profile.name || '').trim().slice(0, 40), email: profile.email || '' },
+            });
+        save(SESSION_KEY, id);
+        persist(next);
+        setState(next);
+        return { ok: true, isNew: !saved, onboarded: !!next.session.onboarded, name: next.user.name, setupPath: setupPath(next) };
+      },
+      /** Add real photos (data URLs) to your gallery — up to MAX_GALLERY_PHOTOS. */
+      addGalleryPhotos(list) {
+        set((s) => {
+          const cur = Array.isArray(s.user.photos) ? s.user.photos : [];
+          s.user.photos = [...cur, ...list].slice(0, MAX_GALLERY_PHOTOS);
+        });
+      },
+      removeGalleryPhoto(index) {
+        set((s) => {
+          s.user.photos = (s.user.photos || []).filter((_, i) => i !== index);
+        });
       },
       logout() {
         const cur = stateRef.current;

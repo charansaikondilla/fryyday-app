@@ -115,3 +115,36 @@ export default function PeopleStanding({ plan, host, attendees, isHost, onOpen }
     </div>
   );
 }
+
+/** Your own trust score: +1s and −1s other members gave you, and how often you showed up. */
+export function MyTrust() {
+  const { state } = useStore();
+  const s = personStanding(state, ME);
+  const tone = s.score > 0 ? 'pos' : s.score < 0 ? 'neg' : '';
+  const label = s.score > 0 ? '+' + s.score : String(s.score).replace('-', '−');
+  return (
+    <section className="trust" aria-label="Your trust score">
+      <div className="trust-head">
+        <h3 className="trust-title">Trust score</h3>
+        <span className={cx('trust-score', tone)} aria-label={`Trust score ${s.score}`}>
+          {label}
+        </span>
+      </div>
+      <div className="trust-row">
+        <div className="trust-stat up">
+          <strong>+{s.ups}</strong>
+          <small>+1s received</small>
+        </div>
+        <div className="trust-stat down">
+          <strong>−{s.downs}</strong>
+          <small>−1s received</small>
+        </div>
+        <div className="trust-stat">
+          <strong>{s.showUp}%</strong>
+          <small>showed up</small>
+        </div>
+      </div>
+      <p className="trust-note">After a meetup, people you met can give you +1 (great company) or −1 (didn’t show up / felt unsafe). Your score is +1s minus −1s.</p>
+    </section>
+  );
+}

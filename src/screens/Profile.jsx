@@ -15,11 +15,13 @@ import { Avatar, Segmented } from '../components/ui';
 import { PlanRow } from '../components/PlanCards';
 import { ACTIVITY_ICONS } from '../components/icons';
 import { AreaSheet } from '../components/Sheets';
+import PhotoGallery from '../components/PhotoGallery';
+import { MyTrust } from '../components/PeopleStanding';
 
 /** 06 — Profile */
 export function Profile() {
   const nav = useNav();
-  const { state } = useStore();
+  const { state, addGalleryPhotos, removeGalleryPhoto } = useStore();
   const { pref } = useTheme();
   const [tab, setTab] = useState('upcoming');
   const me = { id: 'me', name: state.user.name || 'You', avatar: state.user.photo };
@@ -73,6 +75,14 @@ export function Profile() {
               </span>
             );
           })}
+        </motion.div>
+
+        <motion.div variants={fadeUp}>
+          <MyTrust />
+        </motion.div>
+
+        <motion.div variants={fadeUp}>
+          <PhotoGallery title="My photos" photos={state.user.photos || []} editable onAdd={addGalleryPhotos} onRemove={removeGalleryPhoto} />
         </motion.div>
 
         <motion.div variants={fadeUp} className="mt-20">
@@ -180,7 +190,7 @@ export function EditProfile() {
               <Camera size={17} strokeWidth={2.4} />
             </span>
           </button>
-          <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={onFile} />
           {photo && (
             <button type="button" className="btn btn-ghost btn-xs mt-8" onClick={() => setPhoto(null)}>
               <Trash2 size={14} strokeWidth={2.4} /> Remove photo

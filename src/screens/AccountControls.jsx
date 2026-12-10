@@ -89,7 +89,7 @@ export default function AccountControls() {
             <span className="row-text">Notification preferences</span>
             <ChevronRight className="chev" size={20} />
           </motion.button>
-          {accountId && (
+          {accountId && state.user.phone && (
             <motion.button variants={fadeUp} type="button" className="list-row" onClick={() => setPwOpen(true)}>
               <KeyRound className="row-icon" size={22} strokeWidth={2} />
               <span className="row-text">

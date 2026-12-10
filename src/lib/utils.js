@@ -1,3 +1,5 @@
+import { prepareAvatar } from './photos';
+
 /** Join class names, skipping falsy values. */
 export function cx(...parts) {
   return parts.filter(Boolean).join(' ');
@@ -123,29 +125,7 @@ export function planToIcs(plan) {
   ].join('\r\n');
 }
 
-/** Resize an uploaded image file to a small square JPEG data URL (keeps localStorage small). */
+/** Centre-cropped square JPEG data URL of a real photo (rejects AI-made images). */
 export function resizeImageFile(file, size = 320) {
-  return new Promise((resolve, reject) => {
-    if (!file || !file.type?.startsWith('image/')) {
-      reject(new Error('Please choose an image file.'));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read that file.'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('That image could not be opened.'));
-      img.onload = () => {
-        const s = Math.min(img.width, img.height);
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-        resolve(canvas.toDataURL('image/jpeg', 0.86));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
+  return prepareAvatar(file, size);
 }

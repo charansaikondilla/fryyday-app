@@ -24,7 +24,9 @@ export function defaultUser() {
     id: ME,
     name: '',
     photo: null,
+    photos: [], // real gallery photos (data URLs)
     phone: '',
+    email: '',
     city: 'Hyderabad',
     area: 'Jubilee Hills',
     bio: 'Coffee, long walks & good company.',

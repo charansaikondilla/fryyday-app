@@ -1526,3 +1526,240 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* --------------------------------------------------------------------------
+   Photo gallery (real photos) + full-screen viewer
+   -------------------------------------------------------------------------- */
+.gal {
+  margin-top: 20px;
+}
+.gal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.gal-title {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.gal-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+.gal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.gal-tile {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 0;
+}
+.gal-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.gal-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 700;
+  border: 1.5px dashed var(--line-3);
+  background: transparent;
+  box-shadow: none;
+}
+.gal-add:disabled {
+  opacity: 0.7;
+}
+.gal-note {
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.viewer {
+  position: absolute;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+}
+.viewer-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--sat) + 10px) 14px 10px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.6), transparent);
+}
+.viewer-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+}
+.viewer-count {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.viewer-track {
+  flex: 1;
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.viewer-track::-webkit-scrollbar {
+  display: none;
+}
+.viewer-slide {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  display: grid;
+  place-items: center;
+  padding: 70px 0 30px;
+}
+.viewer-slide img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* --------------------------------------------------------------------------
+   Trust score (+1 / −1)
+   -------------------------------------------------------------------------- */
+.trust {
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--card-grad);
+  box-shadow:
+    var(--shadow-1),
+    inset 0 0 0 1px var(--line);
+}
+.trust-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.trust-title {
+  font-size: 17px;
+  font-weight: 800;
+}
+.trust-score {
+  min-width: 64px;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  text-align: center;
+  font-size: 22px;
+  font-weight: 800;
+  background: var(--surface-3);
+  color: var(--text);
+}
+.trust-score.pos {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.trust-score.neg {
+  background: var(--danger);
+  color: var(--danger-ink);
+}
+.trust-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+.trust-stat {
+  padding: 10px 6px;
+  border-radius: var(--r-sm);
+  text-align: center;
+  background: var(--surface-2);
+}
+.trust-stat strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+}
+.trust-stat small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.trust-stat.up strong {
+  color: var(--success);
+}
+.trust-stat.down strong {
+  color: var(--danger);
+}
+.trust-note {
+  margin-top: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+/* --------------------------------------------------------------------------
+   Google sign-in
+   -------------------------------------------------------------------------- */
+.or-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0 16px;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 700;
+}
+.or-divider::before,
+.or-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line-2);
+}
+.google-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 46px;
+}
+.btn-google {
+  width: 100%;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: var(--r-pill);
+  background: #fff;
+  color: #1f1f1f;
+  font-size: 15.5px;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}

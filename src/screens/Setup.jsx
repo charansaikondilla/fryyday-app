@@ -116,7 +116,7 @@ export function SetupProfile() {
             </AnimatePresence>
             <span className="photo-pick-badge">{busy ? <span className="spinner" /> : <Camera size={17} strokeWidth={2.4} />}</span>
           </button>
-          <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={onFile} />
           <div className="row gap-8 mt-12">
             <button type="button" className="btn btn-soft btn-xs" onClick={() => fileRef.current?.click()}>
               {photo ? 'Change photo' : 'Upload photo'}

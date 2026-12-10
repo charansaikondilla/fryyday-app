@@ -170,3 +170,20 @@ No UI kit — all styling is hand-written CSS with design tokens.
 Photos and avatars are taken from your concept mockups (cleaned up and upscaled); the people,
 plans and messages are illustrative sample content. Legal pages contain placeholder text — replace
 it before launch.
+
+## Google login
+
+The "Continue with Google" button works once you add a free Google OAuth **Web client ID**:
+
+1. Open <https://console.cloud.google.com/apis/credentials> → **Create credentials → OAuth client ID → Web application**.
+2. Under **Authorized JavaScript origins** add every address the app runs on, e.g. `http://localhost:5173` and your live site (`https://<you>.github.io`).
+3. Copy the client ID, then either
+   - locally: copy `.env.example` to `.env` and set `VITE_GOOGLE_CLIENT_ID=...`, then restart `npm run dev`; or
+   - on GitHub Pages: repo → Settings → Secrets and variables → Actions → **Variables** → add `VITE_GOOGLE_CLIENT_ID`.
+
+Until a client ID is set, the button stays visible and explains that Google sign-in is not switched on yet.
+
+## Photos and trust score
+
+- **Real photos only.** Profile photo and "My photos" gallery (up to 6) are chosen from the phone's gallery or camera. Files carrying AI-generator metadata (C2PA "trainedAlgorithmicMedia", Midjourney, DALL·E, Stable Diffusion, Firefly, …), non-photo formats and tiny images are rejected. This is a best-effort filter — a stripped/screenshotted AI image can't be caught in the browser, so server-side moderation is still planned (BACKEND.md).
+- **Trust score** = +1s received − −1s received, shown on your profile with your show-up rate.

@@ -5,6 +5,7 @@ import { Check, Eye, EyeOff, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useToast } from '../context/ToastContext';
 import { MIN_PASSWORD, passwordProblem } from '../lib/accounts';
+import { GOOGLE_CLIENT_ID, googleEnabled, loadGoogle, readGoogleCredential } from '../lib/google';
 import { useNav } from '../lib/nav';
 import { fadeUp, stagger } from '../lib/motion';
 import { cx, firstName, haptic } from '../lib/utils';
@@ -67,7 +68,106 @@ export function PasswordRules({ value }) {
   );
 }
 
-/** 02 — Sign up / Log in with mobile number + password */
+
+const GOOGLE_G = (
+  <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
+    <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z" />
+    <path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z" />
+    <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z" />
+  </svg>
+);
+
+/** "Continue with Google" — Google's own button when configured, a friendly explainer otherwise. */
+function GoogleSignIn({ mode }) {
+  const nav = useNav();
+  const toast = useToast();
+  const { googleSignIn } = useStore();
+  const slot = useRef(null);
+  const [failed, setFailed] = useState(false);
+  const handler = useRef(null);
+
+  handler.current = (response) => {
+    try {
+      const profile = readGoogleCredential(response?.credential);
+      const res = googleSignIn(profile);
+      if (!res.ok) {
+        toast.show({ title: 'Couldn’t sign in', body: res.error, icon: 'alert', tone: 'danger' });
+        return;
+      }
+      haptic(18);
+      if (res.onboarded) {
+        toast.show({ title: `Welcome back${res.name ? `, ${firstName(res.name)}` : ''}!`, icon: 'heart' });
+        nav.replace('/home');
+      } else {
+        toast.show({ title: res.isNew ? 'Account created 🎉' : 'Welcome back!', body: 'Let’s finish setting up your profile.', icon: res.isNew ? 'check' : 'heart' });
+        nav.replace(res.setupPath || '/setup/profile');
+      }
+    } catch (err) {
+      toast.show({ title: 'Couldn’t sign in', body: err.message, icon: 'alert', tone: 'danger' });
+    }
+  };
+
+  useEffect(() => {
+    if (!googleEnabled) return undefined;
+    let dead = false;
+    loadGoogle()
+      .then((google) => {
+        if (dead || !slot.current) return;
+        google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: (r) => handler.current?.(r),
+          ux_mode: 'popup',
+          auto_select: false,
+          cancel_on_tap_outside: true,
+        });
+        slot.current.innerHTML = '';
+        const width = Math.min(400, Math.max(200, Math.round(slot.current.getBoundingClientRect().width) || 320));
+        google.accounts.id.renderButton(slot.current, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          shape: 'pill',
+          text: mode === 'login' ? 'signin_with' : 'signup_with',
+          logo_alignment: 'center',
+          width,
+        });
+        setFailed(false);
+      })
+      .catch(() => !dead && setFailed(true));
+    return () => {
+      dead = true;
+    };
+  }, [mode]);
+
+  if (!googleEnabled) {
+    return (
+      <button
+        type="button"
+        className="btn-google"
+        onClick={() =>
+          toast.show({
+            title: 'Google sign-in isn’t switched on yet',
+            body: 'The app owner needs to add a Google client ID (see the README). Use your mobile number for now.',
+            icon: 'alert',
+          })
+        }
+      >
+        {GOOGLE_G} Continue with Google
+      </button>
+    );
+  }
+  if (failed) {
+    return (
+      <button type="button" className="btn-google" onClick={() => setFailed(false) || window.location.reload()}>
+        {GOOGLE_G} Couldn’t reach Google — tap to retry
+      </button>
+    );
+  }
+  return <div ref={slot} className="google-slot" aria-label="Continue with Google" />;
+}
+
+/** 02 — Sign up / Log in with Google, or mobile number + password */
 export function AuthPhone() {
   const nav = useNav();
   const toast = useToast();
@@ -151,7 +251,14 @@ export function AuthPhone() {
           </motion.div>
         </AnimatePresence>
 
-        <motion.form id="auth-form" variants={fadeUp} onSubmit={submit} className="mt-24" noValidate>
+        <motion.div variants={fadeUp} className="mt-24">
+          <GoogleSignIn mode={mode} />
+        </motion.div>
+        <motion.div variants={fadeUp} className="or-divider">
+          or use your mobile number
+        </motion.div>
+
+        <motion.form id="auth-form" variants={fadeUp} onSubmit={submit} noValidate>
           <motion.div animate={shake}>
             <label className="field-label" htmlFor="phone">
               Mobile number
