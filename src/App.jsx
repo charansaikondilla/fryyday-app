@@ -7,6 +7,7 @@ import { discoverPlans, setupPath, StoreProvider, useStore } from './context/Sto
 import DeviceFrame from './components/DeviceFrame';
 import TabBar from './components/TabBar';
 import OfflineOverlay from './components/OfflineOverlay';
+import AnalyticsConsent from './components/AnalyticsConsent';
 import { EASE, EASE_IOS } from './lib/motion';
 import { routeKind, TAB_PATHS } from './lib/nav';
 
@@ -223,6 +224,7 @@ function AppShell() {
       </AnimatePresence>
       <AnimatePresence>{showTabs && <TabBar key="tabbar" />}</AnimatePresence>
       <OfflineOverlay />
+      <AnalyticsConsent />
     </>
   );
 }

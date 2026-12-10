@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { analyticsConfigured } from '../lib/analytics';
+import { OPEN_CONSENT } from '../components/AnalyticsConsent';
 import { motion } from 'framer-motion';
 import { useParams } from 'react-router-dom';
 import {
@@ -74,6 +76,7 @@ export function Settings() {
           <Row icon={CircleHelp} label="Help" onClick={() => nav.go('/help')} />
           <Row icon={FileText} label="Terms" onClick={() => nav.go('/legal/terms')} />
           <Row icon={ShieldCheck} label="Privacy policy" onClick={() => nav.go('/legal/privacy')} />
+          {analyticsConfigured && <Row icon={ShieldCheck} label="Analytics choice" onClick={() => window.dispatchEvent(new Event(OPEN_CONSENT))} />}
           <Row icon={LogOut} label="Log out" onClick={() => setLogoutOpen(true)} />
           <Row icon={Trash2} label="Delete account" onClick={() => nav.go('/settings/account')} />
         </div>

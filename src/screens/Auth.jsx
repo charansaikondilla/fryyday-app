@@ -5,6 +5,7 @@ import { Check, Eye, EyeOff, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useToast } from '../context/ToastContext';
 import { MIN_PASSWORD, passwordProblem } from '../lib/accounts';
+import { trackEvent } from '../lib/analytics';
 import { GOOGLE_CLIENT_ID, googleEnabled, loadGoogle, readGoogleCredential } from '../lib/google';
 import { useNav } from '../lib/nav';
 import { fadeUp, stagger } from '../lib/motion';
@@ -96,6 +97,7 @@ function GoogleSignIn({ mode }) {
         return;
       }
       haptic(18);
+      trackEvent(res.isNew ? 'sign_up' : 'login', { method: 'google' });
       if (res.onboarded) {
         toast.show({ title: `Welcome back${res.name ? `, ${firstName(res.name)}` : ''}!`, icon: 'heart' });
         nav.replace('/home');
@@ -214,6 +216,7 @@ export function AuthPhone() {
         return;
       }
       haptic(18);
+      trackEvent(mode === 'signup' ? 'sign_up' : 'login', { method: 'phone' });
       if (mode === 'login' && res.onboarded) {
         toast.show({ title: `Welcome back${res.name ? `, ${firstName(res.name)}` : ''}!`, icon: 'heart' });
         nav.replace('/home');
