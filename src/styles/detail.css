@@ -805,3 +805,75 @@
   filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.2));
   user-select: none;
 }
+
+/* Real map ----------------------------------------------------------------- */
+.pd-map-real {
+  margin-top: 12px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--pd-card, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--pd-card-line), var(--shadow-1);
+}
+.pd-map-real .rm {
+  border-radius: 22px 22px 0 0;
+}
+.pd-map-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.pd-map-bar strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+}
+.pd-map-bar small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.pd-map-bar .pd-directions {
+  position: static;
+  flex: none;
+}
+.rm {
+  position: relative;
+  width: 100%;
+  background: var(--map-land);
+  isolation: isolate;
+}
+.rm-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  font-family: var(--font);
+}
+[data-theme='dark'] .rm .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.7);
+}
+.rm .leaflet-control-attribution {
+  font-size: 9px;
+}
+.rm-pin span {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--accent);
+  box-shadow: 0 0 0 3px #0b0b0c, 0 6px 10px rgba(0, 0, 0, 0.35);
+}
+.rm-off {
+  position: absolute;
+  left: 8px;
+  bottom: 22px;
+  z-index: 5;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+}

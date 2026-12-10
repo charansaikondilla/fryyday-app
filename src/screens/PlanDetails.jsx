@@ -45,6 +45,8 @@ import { cx, downloadFile, firstName, mapsUrl, openExternal, planToIcs, shareOrC
 import Logo from '../components/Logo';
 import { Screen, TopBar } from '../components/Screen';
 import { ActivityIcon, Avatar, Img, Sheet } from '../components/ui';
+import RealMap from '../components/RealMap';
+import { placeCoords } from '../data/places';
 
 const EXPECT = {
   coffee: [[Coffee, 'Good coffee'], [Users, 'New people'], [MessageCircle, 'Casual chats'], [Sparkles, 'Chill vibes']],
@@ -136,6 +138,8 @@ export default function PlanDetails() {
     downloadFile(`${plan.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.ics`, planToIcs(plan), 'text/calendar');
     toast.show({ title: 'Added to calendar', body: 'Open the downloaded file to save it.', icon: 'check' });
   };
+
+  const pin = plan ? placeCoords(plan.venue, plan.area) : { lat: 17.385, lng: 78.4867, exact: false };
 
   const directions = () => {
     if (!openExternal(mapsUrl(`${plan.venue}, ${plan.area}, Hyderabad`))) {
@@ -461,27 +465,20 @@ export default function PlanDetails() {
 
         <motion.section variants={fadeUp} className="pd-sec">
           <h3 className="pd-h">Activity location</h3>
-          <button type="button" className="pd-map" onClick={directions} aria-label={`Directions to ${plan.venue}`}>
-            <svg className="pd-map-svg" viewBox="0 0 400 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-              <rect width="400" height="130" fill="var(--map-land)" />
-              <path d="M0 96 C80 70 130 110 210 84 S340 60 400 78 L400 130 L0 130Z" fill="var(--map-park)" />
-              <path d="M-10 40 L410 20" stroke="var(--map-road-major)" strokeWidth="9" fill="none" />
-              <path d="M150 -10 L190 140" stroke="var(--map-road)" strokeWidth="6" fill="none" />
-              <path d="M290 -10 L250 140" stroke="var(--map-road)" strokeWidth="5" fill="none" />
-              <circle cx="300" cy="62" r="34" fill="var(--accent)" opacity="0.28" />
-            </svg>
-            <span className="pd-pin">
-              <MapPin size={34} strokeWidth={2.2} fill="var(--accent)" color="var(--accent-ink)" />
-            </span>
-            <span className="pd-map-info">
-              <strong>{plan.venue}</strong>
-              <small>{plan.area}, Hyderabad</small>
-              <small>{plan.km} km away</small>
-            </span>
-            <span className="pd-directions">
-              <Navigation size={15} strokeWidth={2.4} fill="currentColor" /> Directions
-            </span>
-          </button>
+          <div className="pd-map-real">
+            <RealMap lat={pin.lat} lng={pin.lng} exact={pin.exact} label={plan.venue} />
+            <div className="pd-map-bar">
+              <span>
+                <strong>{plan.venue}</strong>
+                <small>
+                  {plan.area}, Hyderabad{pin.exact ? '' : ' · approximate area'}
+                </small>
+              </span>
+              <button type="button" className="pd-directions" onClick={directions} aria-label={`Directions to ${plan.venue}`}>
+                <Navigation size={15} strokeWidth={2.4} fill="currentColor" /> Directions
+              </button>
+            </div>
+          </div>
         </motion.section>
 
         <motion.section variants={fadeUp} className="pd-sec" id="pd-guests">

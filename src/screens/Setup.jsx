@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { nearestArea } from '../data/places';
 import { Camera, Check, Lock, MapPin, Navigation, Trash2 } from 'lucide-react';
 import { INTERESTS, ACTIVITIES } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
@@ -290,10 +291,16 @@ export function SetupArea() {
     }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      () => {
+      (pos) => {
         setLocating(false);
-        // Only the area is kept — the precise position is never stored or shared.
-        finish('Jubilee Hills', 'gps');
+        // Only the nearest area name is kept — the precise position is never stored or shared.
+        const near = nearestArea(pos.coords.latitude, pos.coords.longitude);
+        if (!near) {
+          toast.show({ title: 'You’re outside Hyderabad', body: 'Fryyday is live in Hyderabad for now — pick the area you’ll meet in.', icon: 'alert' });
+          setAreaOpen(true);
+          return;
+        }
+        finish(near.name, 'gps');
       },
       (err) => {
         setLocating(false);
