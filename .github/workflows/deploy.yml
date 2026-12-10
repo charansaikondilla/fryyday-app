@@ -30,6 +30,8 @@ jobs:
           VITE_GA_ID: ${{ vars.VITE_GA_ID }}
           VITE_CLARITY_ID: ${{ vars.VITE_CLARITY_ID }}
           VITE_META_PIXEL_ID: ${{ vars.VITE_META_PIXEL_ID }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
