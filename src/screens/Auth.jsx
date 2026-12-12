@@ -6,6 +6,7 @@ import { useStore } from '../context/StoreContext';
 import { useToast } from '../context/ToastContext';
 import { MIN_PASSWORD, passwordProblem } from '../lib/accounts';
 import { trackEvent } from '../lib/analytics';
+import { linkGoogle } from '../lib/live';
 import { GOOGLE_CLIENT_ID, googleEnabled, loadGoogle, readGoogleCredential } from '../lib/google';
 import { useNav } from '../lib/nav';
 import { fadeUp, stagger } from '../lib/motion';
@@ -96,6 +97,8 @@ function GoogleSignIn({ mode }) {
         toast.show({ title: 'Couldn’t sign in', body: res.error, icon: 'alert', tone: 'danger' });
         return;
       }
+      // Also open a Supabase session with the same Google token (needed for cloud photo storage). Never blocks or throws.
+      linkGoogle(response.credential);
       haptic(18);
       trackEvent(res.isNew ? 'sign_up' : 'login', { method: 'google' });
       if (res.onboarded) {

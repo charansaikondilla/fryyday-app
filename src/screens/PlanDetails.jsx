@@ -413,11 +413,6 @@ export default function PlanDetails() {
         </motion.section>
 
         <motion.section variants={fadeUp} className="pd-sec">
-          <h3 className="pd-h">About this activity</h3>
-          <p className="pd-p">{plan.about} Everyone is welcome to share ideas, talk about random topics, and just have a good time together.</p>
-        </motion.section>
-
-        <motion.section variants={fadeUp} className="pd-sec">
           <h3 className="pd-h">What to expect</h3>
           <div className="pd-expect">
             {expect.map(([Icon, label]) => (

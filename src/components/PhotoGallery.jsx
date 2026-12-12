@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ImagePlus, Trash2, X } from 'lucide-react';
 import { MAX_GALLERY_PHOTOS, preparePhoto } from '../lib/photos';
+import { uploadPhoto } from '../lib/photoStore';
 import { useToast } from '../context/ToastContext';
 import { cx } from '../lib/utils';
 
@@ -98,7 +99,8 @@ export default function PhotoGallery({ photos = [], editable = false, onAdd, onR
     const problems = [];
     for (const f of files.slice(0, room)) {
       try {
-        added.push(await preparePhoto(f));
+        // Stored on Cloudflare R2 when signed in to the server; otherwise kept on this device.
+        added.push((await uploadPhoto(await preparePhoto(f))).url);
       } catch (err) {
         problems.push(err.message);
       }

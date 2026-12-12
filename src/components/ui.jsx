@@ -9,7 +9,25 @@ import { ACTIVITY_EMOJI, personEmoji } from '../lib/emoji';
 /* --------------------------------------------------------------------------
    Image with shimmer placeholder, fade-in and graceful fallback
    -------------------------------------------------------------------------- */
-export function Img({ className, style, scrim = false, activity, emoji, children }) {
+export function Img({ src, alt = '', className, style, scrim = false, activity, emoji, children, eager = false }) {
+  const [loaded, setLoaded] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    setBroken(false);
+    const el = ref.current;
+    setLoaded(Boolean(el && el.complete && el.naturalWidth > 0));
+  }, [src]);
+
+  // A real photo when there is one; the emoji picture is the fallback (no photo, or it failed to load).
+  if (src && !broken) {
+    return (
+      <div className={cx('img', loaded && 'is-loaded', scrim && 'img-scrim', className)} style={style} data-activity={activity || 'none'}>
+        <img ref={ref} src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" draggable={false} onLoad={() => setLoaded(true)} onError={() => setBroken(true)} />
+        {children}
+      </div>
+    );
+  }
   const glyph = emoji || ACTIVITY_EMOJI[activity] || '✨';
   return (
     <div className={cx('img img-emoji', scrim && 'img-scrim', className)} style={style} data-activity={activity || 'none'}>

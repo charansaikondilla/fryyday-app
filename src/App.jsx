@@ -16,6 +16,7 @@ import Welcome from './screens/Welcome';
 import { AuthPhone } from './screens/Auth';
 import { SetupProfile, SetupInterests, SetupArea } from './screens/Setup';
 import Home from './screens/Home';
+import Search from './screens/Search';
 import PlanDetails from './screens/PlanDetails';
 import Waitlist from './screens/Waitlist';
 import { CreatePlan, ReviewPlan } from './screens/CreatePlan';
@@ -123,13 +124,11 @@ function SetupOnly({ children }) {
   return children;
 }
 
-/** Discover is gone — old links go straight to a plan (a category link opens the first plan of that kind). */
+/** Old Discover links open Search (swipe cards + map), keeping the activity filter. */
 function DiscoverRedirect() {
-  const { state } = useStore();
   const [params] = useSearchParams();
   const filter = params.get('filter');
-  const match = filter ? discoverPlans(state, { filter }).find((p) => p.status === 'upcoming') : null;
-  return <Navigate to={`/plan/${match ? match.id : 'p-coffee'}`} replace />;
+  return <Navigate to={filter ? `/search?filter=${encodeURIComponent(filter)}` : '/search'} replace />;
 }
 
 const authed = (el) => <RequireAuth>{el}</RequireAuth>;
@@ -148,6 +147,7 @@ function AppRoutes({ location }) {
       <Route path="/setup/area" element={setup(<SetupArea />)} />
 
       <Route path="/home" element={authed(<Home />)} />
+      <Route path="/search" element={authed(<Search />)} />
       <Route path="/discover" element={<DiscoverRedirect />} />
       <Route path="/inbox" element={authed(<Inbox />)} />
       <Route path="/profile" element={authed(<Profile />)} />

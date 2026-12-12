@@ -1,0 +1,14 @@
+# Cloudflare Pages config. Bindings here are the source of truth for the live site.
+name = "fryyday"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+# Public values only (the anon key already ships in the browser bundle). Never the service_role key.
+[vars]
+SUPABASE_URL = "https://llymvelgabxqhnrjcpjc.supabase.co"
+SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxseW12ZWxnYWJ4cWhucmpjcGpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MjcyMzMsImV4cCI6MjExMjUwMzIzM30.gD9nZTl_1uVeu8ubgoHdcpwH2VN8R0HzQTn1OcFSj6M"
+
+# Photo storage (worker/photos.js)
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "fryyday-photos"

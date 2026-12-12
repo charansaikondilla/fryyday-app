@@ -7,6 +7,7 @@ import './styles/ui.css';
 import './styles/screens.css';
 import './styles/detail.css';
 import './styles/swipe.css';
+import './lib/install'; // start listening for the browser's install prompt before the app renders
 import App from './App';
 
 ReactDOM.createRoot(document.getElementById('root')).render(

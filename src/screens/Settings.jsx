@@ -4,6 +4,7 @@ import { OPEN_CONSENT } from '../components/AnalyticsConsent';
 import { motion } from 'framer-motion';
 import { useParams } from 'react-router-dom';
 import {
+  Download,
   Ban,
   Bell,
   ChevronRight,
@@ -36,6 +37,7 @@ import Logo from '../components/Logo';
 import { Screen, TopBar } from '../components/Screen';
 import { Avatar, Radio, Sheet, Toggle } from '../components/ui';
 import { OFFLINE_PREVIEW_EVENT } from '../components/OfflineOverlay';
+import { useInstallAction } from '../components/InstallApp';
 
 function Row({ icon: Icon, label, value, onClick, danger, sub }) {
   return (
@@ -57,6 +59,7 @@ export function Settings() {
   const toast = useToast();
   const { state, logout, resetDemo } = useStore();
   const { pref } = useTheme();
+  const installer = useInstallAction();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [statesOpen, setStatesOpen] = useState(false);
   const appearance = pref === 'system' ? 'System' : pref === 'light' ? 'Light' : 'Dark';
@@ -73,6 +76,7 @@ export function Settings() {
           <Row icon={Paintbrush} label="Appearance" value={appearance} onClick={() => nav.go('/settings/appearance')} />
           <Row icon={Bell} label="Notifications" onClick={() => nav.go('/settings/notifications')} />
           <Row icon={ShieldCheck} label="Privacy" onClick={() => nav.go('/settings/privacy')} />
+          {installer.state !== 'installed' && <Row icon={Download} label="Install app" sub="Add Fryyday to your home screen" onClick={installer.install} />}
           <Row icon={CircleHelp} label="Help" onClick={() => nav.go('/help')} />
           <Row icon={FileText} label="Terms" onClick={() => nav.go('/legal/terms')} />
           <Row icon={ShieldCheck} label="Privacy policy" onClick={() => nav.go('/legal/privacy')} />

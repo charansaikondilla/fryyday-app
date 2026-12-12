@@ -6,6 +6,8 @@ import { at, DAY, dayKey, daysFromToday, isWeekend, startOfDay } from '../lib/da
 import { load, remove, save } from '../lib/storage';
 import { createAccount, deleteAccountRecord, googleAccount, stateKeyFor, verifyLogin } from '../lib/accounts';
 import { MAX_GALLERY_PHOTOS } from '../lib/photos';
+import { deletePhoto } from '../lib/photoStore';
+import * as live from '../lib/live';
 import { firstName, haptic, pick, uid } from '../lib/utils';
 import { useToast } from './ToastContext';
 
@@ -28,6 +30,7 @@ function freshState(keep = {}) {
     views: {},
     swipes: {},
     personVotes: {},
+    remotePeople: {},
     ...keep,
   };
 }
@@ -75,6 +78,8 @@ function restore(key) {
       // People +1/-1 and meetup attendance (added later) — older saves get the demo history.
       personVotes: saved.personVotes && typeof saved.personVotes === 'object' ? saved.personVotes : {},
       attendance: saved.attendance && typeof saved.attendance === 'object' ? saved.attendance : seedAttendance(),
+      // Names of real people from the server (added with live plans).
+      remotePeople: saved.remotePeople && typeof saved.remotePeople === 'object' ? saved.remotePeople : {},
     });
   } catch {
     return null;
@@ -134,7 +139,7 @@ export function getPerson(state, id) {
       isMe: true,
     };
   }
-  return PEOPLE[id] || { id, name: 'Member', avatar: null };
+  return PEOPLE[id] || state.remotePeople?.[id] || { id, name: 'Member', avatar: null };
 }
 
 /** Where a signed-up user should continue profile setup (resumes at the first unfinished step). */
@@ -487,11 +492,135 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     if (!stateRef.current.session.loggedIn) return;
     stateRef.current.requests
-      .filter((r) => r.dir === 'out' && r.status === 'pending')
+      .filter((r) => r.dir === 'out' && r.status === 'pending' && !r.live) // live requests are answered by the real host
       .forEach((r, i) => schedule(() => approveMyRequest(r.planId, r.id), 2500 + i * 1500));
     // run on mount and whenever a different account logs in
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.session.accountId]);
+
+  /* ---------- live (Supabase): plans, join requests and plan chats shared with everyone ---------- */
+
+  const syncing = useRef(false);
+  const publishing = useRef(new Set());
+  const firstSync = useRef(true);
+  const profileSent = useRef('');
+  const liveEvents = useRef([]);
+
+  /** Runs `work(serverUserId)` once this device has a server session. Never throws. */
+  const withLive = useCallback(async (work) => {
+    if (!live.liveEnabled) return { ok: false, error: 'The server is not connected yet.' };
+    const u = await live.ensureSession(stateRef.current.session.accountId);
+    if (!u) return { ok: false, error: 'No connection. Check your internet and try again.' };
+    return work(u);
+  }, []);
+
+  const sendProfile = useCallback(async (u) => {
+    const me = stateRef.current.user;
+    const sig = `${u}|${me.name}|${me.city}|${me.area}`;
+    if (profileSent.current === sig) return;
+    const res = await live.pushProfile(u, me);
+    if (res.ok) profileSent.current = sig;
+  }, []);
+
+  /** Put one of my plans on the server so everyone can see it. */
+  const publishLive = useCallback(
+    async (plan) => {
+      if (!live.liveEnabled || !plan || plan.remoteId || publishing.current.has(plan.id)) return null;
+      publishing.current.add(plan.id);
+      const res = await withLive(async (u) => {
+        await sendProfile(u);
+        return live.publishPlan(u, plan, stateRef.current.user.city);
+      });
+      publishing.current.delete(plan.id);
+      if (res.ok && res.data?.id) {
+        set((s) => {
+          const p = s.plans[plan.id];
+          if (p) {
+            p.remoteId = res.data.id;
+            delete p.pendingLive;
+          }
+        });
+      }
+      return res;
+    },
+    [set, withLive, sendProfile],
+  );
+
+  const showLiveEvents = useCallback(
+    (quiet) => {
+      const events = liveEvents.current;
+      liveEvents.current = [];
+      const s = stateRef.current;
+      let shown = 0;
+      events.forEach((e) => {
+        if (shown >= 2) return;
+        const plan = s.plans[e.planId];
+        if (!plan) return;
+        if (e.type === 'accepted') {
+          haptic(18);
+          notify({ title: 'You’re in!', body: `${firstName(getPerson(s, plan.hostId).name)} accepted your request.`, icon: 'check', to: `/chat/${e.chatId}` });
+        } else if (e.type === 'declined') {
+          notify({ title: 'Request declined', body: plan.title, icon: 'alert' });
+        } else if (e.type === 'cancelled') {
+          notify({ title: 'Plan cancelled', body: plan.title, icon: 'alert' });
+        } else if (e.type === 'request' && s.settings.notifications.requests) {
+          notify({ title: `${firstName(getPerson(s, e.personId).name)} wants to join`, body: plan.title, icon: 'user', to: '/inbox' });
+        } else if (e.type === 'message' && !quiet && s.settings.notifications.messages) {
+          notify({ title: `${firstName(getPerson(s, e.personId).name)} · ${plan.title}`, body: e.text, icon: 'chat', to: `/chat/${e.chatId}` });
+        } else return;
+        shown += 1;
+      });
+    },
+    [notify],
+  );
+
+  /** Pull everyone's plans, my requests and my chats from the server, and retry anything of mine not yet published. */
+  const syncLive = useCallback(async () => {
+    const s0 = stateRef.current;
+    if (!live.liveEnabled || syncing.current || !s0.session.loggedIn || !s0.session.onboarded) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    syncing.current = true;
+    try {
+      const u = await live.ensureSession(s0.session.accountId);
+      if (!u) return;
+      await sendProfile(u);
+      const waiting = Object.values(stateRef.current.plans).filter((p) => p.hostId === ME && p.pendingLive && !p.remoteId && p.status === 'upcoming' && p.start > Date.now());
+      for (const p of waiting) await publishLive(p);
+      const data = await live.fetchLive(u, live.liveChatIds(stateRef.current));
+      // A plan being published right now would be merged twice; the next round picks everything up.
+      if (!data.ok || publishing.current.size) return;
+      const quiet = firstSync.current;
+      firstSync.current = false;
+      set((s) => {
+        liveEvents.current = live.mergeLive(s, data, u, {
+          venue: resolveVenue,
+          cover: (activity) => (ACTIVITIES[activity] || ACTIVITIES.coffee).cover,
+          viewingChat: activeChat.current,
+          newId: uid,
+        });
+      });
+      schedule(() => showLiveEvents(quiet), 120);
+    } finally {
+      syncing.current = false;
+    }
+  }, [set, schedule, sendProfile, publishLive, showLiveEvents]);
+
+  useEffect(() => {
+    if (!live.liveEnabled || !state.session.loggedIn || !state.session.onboarded) return undefined;
+    firstSync.current = true;
+    syncLive();
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'hidden') syncLive();
+    }, 20000);
+    const wake = () => syncLive();
+    window.addEventListener('focus', wake);
+    window.addEventListener('online', wake);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', wake);
+      window.removeEventListener('online', wake);
+    };
+  }, [state.session.loggedIn, state.session.onboarded, state.session.accountId, syncLive]);
 
   /* ---------- public API ---------- */
 
@@ -582,11 +711,13 @@ export function StoreProvider({ children }) {
         });
       },
       removeGalleryPhoto(index) {
+        deletePhoto((stateRef.current.user.photos || [])[index]);
         set((s) => {
           s.user.photos = (s.user.photos || []).filter((_, i) => i !== index);
         });
       },
       logout() {
+        live.endSession();
         const cur = stateRef.current;
         if (!cur.session.accountId) {
           set((s) => {
@@ -630,6 +761,28 @@ export function StoreProvider({ children }) {
         const plan = stateRef.current.plans[planId];
         if (!plan) return 'missing';
         const reqId = uid('r');
+        // Someone else's live plan: the request goes to the real host and waits for their answer.
+        if (plan.remoteId && plan.hostId !== ME) {
+          set((s) => {
+            s.joins[planId] = 'pending';
+            s.requests.unshift({ id: reqId, planId, personId: plan.hostId, message: text, status: 'pending', dir: 'out', at: Date.now(), live: true });
+          });
+          withLive((u) => live.joinLive(plan.remoteId, u, text)).then((res) => {
+            if (res.ok) {
+              set((s) => {
+                const r = s.requests.find((x) => x.id === reqId);
+                if (r && res.data?.id) r.remoteId = res.data.id;
+              });
+              return;
+            }
+            set((s) => {
+              delete s.joins[planId];
+              s.requests = s.requests.filter((x) => x.id !== reqId);
+            });
+            notify({ title: 'Couldn’t send your request', body: res.error, icon: 'alert', tone: 'danger' });
+          });
+          return 'pending';
+        }
         if (spotsLeft(plan) <= 0) {
           set((s) => {
             s.joins[planId] = 'waitlist';
@@ -646,12 +799,16 @@ export function StoreProvider({ children }) {
         return 'pending';
       },
       cancelRequest(planId) {
+        const livePlan = stateRef.current.plans[planId];
+        if (livePlan?.remoteId && livePlan.hostId !== ME) withLive((u) => live.withdrawLive(livePlan.remoteId, u));
         set((s) => {
           delete s.joins[planId];
           s.requests = s.requests.filter((r) => !(r.dir === 'out' && r.planId === planId && r.status === 'pending'));
         });
       },
       leavePlan(planId) {
+        const livePlan = stateRef.current.plans[planId];
+        if (livePlan?.remoteId && livePlan.hostId !== ME) withLive((u) => live.leaveLive(livePlan.remoteId, u));
         set((s) => {
           const pl = s.plans[planId];
           delete s.joins[planId];
@@ -735,6 +892,12 @@ export function StoreProvider({ children }) {
           if (!c.members.includes(req.personId)) c.members.push(req.personId);
           c.messages.push(sys(`${firstName(person.name)} joined the plan`));
         });
+        if (r.remoteId) {
+          withLive(() => live.decideLive(r.remoteId, accept)).then((res) => {
+            if (!res.ok) notify({ title: 'Couldn’t save that', body: res.error, icon: 'alert', tone: 'danger' });
+            syncLive();
+          });
+        }
         if (accept) {
           haptic(18);
           notify({
@@ -744,7 +907,7 @@ export function StoreProvider({ children }) {
             icon: 'check',
             to: `/chat/${plan.chatId || `c-${plan.id}`}`,
           });
-          schedule(() => incomingMessage(plan.chatId || `c-${plan.id}`, r.personId, 'Thanks for having me! 😊'), 2600);
+          if (!r.remoteId) schedule(() => incomingMessage(plan.chatId || `c-${plan.id}`, r.personId, 'Thanks for having me! 😊'), 2600);
         }
         return true;
       },
@@ -782,6 +945,7 @@ export function StoreProvider({ children }) {
           status: 'upcoming',
           audience: draft.audience,
           createdAt: Date.now(),
+          ...(live.liveEnabled ? { pendingLive: true } : {}),
         };
         set((s) => {
           s.plans[id] = plan;
@@ -795,8 +959,15 @@ export function StoreProvider({ children }) {
           };
           s.draft = null;
         });
-        schedule(() => incomingRequest(id, 'rahul', 'Would love to join you!'), 7000);
-        schedule(() => incomingRequest(id, 'meera', 'Count me in! 😊'), 16000);
+        if (live.liveEnabled) {
+          // Real plan: publish it for everyone; real people ask to join.
+          publishLive(plan).then((res) => {
+            if (res && !res.ok) notify({ title: 'Saved on this device for now', body: 'We’ll publish your plan for everyone as soon as the connection is back.', icon: 'alert' });
+          });
+        } else {
+          schedule(() => incomingRequest(id, 'rahul', 'Would love to join you!'), 7000);
+          schedule(() => incomingRequest(id, 'meera', 'Count me in! 😊'), 16000);
+        }
         return id;
       },
       updatePlan(planId, changes) {
@@ -819,9 +990,24 @@ export function StoreProvider({ children }) {
           const c = pl.chatId && s.chats[pl.chatId];
           if (c && parts.length) c.messages.push(sys(`Plan updated: ${parts.join(', ')}`));
         });
+        if (before.remoteId) {
+          schedule(() => {
+            const p = stateRef.current.plans[planId];
+            if (!p) return;
+            withLive(() => live.updateLivePlan(p.remoteId, p, stateRef.current.user.city)).then((res) => {
+              if (!res.ok) notify({ title: 'Couldn’t update the plan online', body: res.error, icon: 'alert', tone: 'danger' });
+            });
+          }, 80);
+        }
         return before.attendees.length;
       },
       cancelPlan(planId, reason) {
+        const livePlan = stateRef.current.plans[planId];
+        if (livePlan?.remoteId && livePlan.hostId === ME) {
+          withLive(() => live.cancelLivePlan(livePlan.remoteId, reason)).then((res) => {
+            if (!res.ok) notify({ title: 'Couldn’t cancel the plan online', body: res.error, icon: 'alert', tone: 'danger' });
+          });
+        }
         set((s) => {
           const pl = s.plans[planId];
           if (!pl) return;
@@ -973,6 +1159,30 @@ export function StoreProvider({ children }) {
       },
       sendMessage(chatId, text, extra = {}) {
         const id = uid('m');
+        // Chat of a live plan: the message goes to the real members (no simulated replies).
+        const liveChat = stateRef.current.chats[chatId];
+        const livePlan = liveChat?.planId ? stateRef.current.plans[liveChat.planId] : null;
+        if (livePlan?.remoteId) {
+          set((s) => {
+            const c = s.chats[chatId];
+            if (c) c.messages.push({ id, from: ME, text, at: Date.now(), status: 'sent', live: true, ...extra });
+          });
+          withLive((u) => live.sendLive(livePlan.remoteId, u, text)).then((res) => {
+            if (!res.ok) {
+              notify({ title: 'Message not sent', body: res.error, icon: 'alert', tone: 'danger' });
+              return;
+            }
+            set((s) => {
+              const c = s.chats[chatId];
+              const m = c?.messages.find((x) => x.id === id);
+              if (!m || !res.data?.id) return;
+              const serverId = `sm-${res.data.id}`;
+              if (c.messages.some((x) => x.id === serverId)) c.messages = c.messages.filter((x) => x.id !== id);
+              else m.id = serverId;
+            });
+          });
+          return;
+        }
         set((s) => {
           const c = s.chats[chatId];
           if (!c) return;
@@ -1075,7 +1285,7 @@ export function StoreProvider({ children }) {
         });
       },
     }),
-    [set, schedule, notify, clearTimers, approveMyRequest, incomingRequest, incomingMessage, simulateReply],
+    [set, schedule, notify, clearTimers, approveMyRequest, incomingRequest, incomingMessage, simulateReply, withLive, publishLive, syncLive],
   );
 
   const value = useMemo(() => ({ state, typing, ...api }), [state, typing, api]);

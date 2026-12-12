@@ -1,0 +1,22 @@
+# Cloudflare Pages headers (copied into dist/ by the build)
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), geolocation=(self), microphone=()
+
+# Hashed build files never change -> cache for a year (images, fonts, JS, CSS)
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# App icons: not hashed, so cache a week
+/icons/*
+  Cache-Control: public, max-age=604800
+
+# Must always be fresh so updates reach installed apps
+/sw.js
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache

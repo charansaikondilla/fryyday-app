@@ -6,7 +6,7 @@ import { cx, haptic } from '../lib/utils';
 
 const TABS = [
   { to: '/home', label: 'Home', Icon: House },
-  { to: '/plan/p-coffee', label: 'Search', Icon: Search },
+  { to: '/search', label: 'Search', Icon: Search },
   { fab: true, to: '/create', label: 'Add event' },
   { to: '/inbox', label: 'Inbox', Icon: MessageCircle, badge: true },
   { to: '/profile', label: 'Profile', Icon: UserRound },

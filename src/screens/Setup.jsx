@@ -54,7 +54,8 @@ export function SetupProfile() {
   const [touched, setTouched] = useState(false);
   const clean = name.trim();
   const nameError = !clean ? 'Enter your name to continue.' : clean.length < 2 ? 'Name needs at least 2 letters.' : !/\p{L}/u.test(clean) ? 'Use letters in your name.' : '';
-  const valid = !nameError;
+  const photoError = photo ? '' : 'Add a profile photo to continue.';
+  const valid = !nameError && !photoError;
 
   const onFile = async (e) => {
     const file = e.target.files?.[0];
@@ -128,6 +129,11 @@ export function SetupProfile() {
               </button>
             )}
           </div>
+          {touched && photoError && (
+            <span className="field-error" role="alert" style={{ display: 'block', marginTop: 8 }}>
+              {photoError}
+            </span>
+          )}
         </motion.div>
 
         <motion.label variants={fadeUp} className="field mt-8">
@@ -152,7 +158,7 @@ export function SetupProfile() {
             )}
           </AnimatePresence>
           <span className="t-cap" style={{ display: 'block', marginTop: 6 }}>
-            Photo is optional — you can add it later.
+            Your name and photo are required, so people know who they’re meeting.
           </span>
         </motion.label>
         <motion.label variants={fadeUp} className="field">

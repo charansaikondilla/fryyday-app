@@ -8,6 +8,7 @@ import { useStore } from '../context/StoreContext';
 import Logo from './Logo';
 import DynamicIsland from './DynamicIsland';
 import { cx } from '../lib/utils';
+import InstallApp from './InstallApp';
 
 const PHONE_W = 417;
 const PHONE_H = 876;
@@ -126,6 +127,7 @@ function StageSide() {
         <em>Great company.</em>
       </h2>
       <p>Find people nearby for coffee, walks, pickleball, movies and food — then meet up for real.</p>
+      <InstallApp className="btn btn-primary stage-install" />
       <ul>
         <li>
           <span>
@@ -159,7 +161,8 @@ function StageSide() {
 const JUMPS = [
   { label: 'Welcome', to: '/welcome' },
   { label: 'Home', to: '/home', auth: true },
-  { label: 'Search · plans', to: '/plan/p-coffee', auth: true },
+  { label: 'Search · swipe cards', to: '/search', auth: true },
+  { label: 'Map · nearby plans', to: '/search?view=map', auth: true },
   { label: 'Create a plan', to: '/create', auth: true },
   { label: 'Inbox requests', to: '/inbox', auth: true },
   { label: 'Group chat', to: '/chat/c-satcoffee', auth: true },

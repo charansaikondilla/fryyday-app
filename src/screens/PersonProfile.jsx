@@ -23,6 +23,7 @@ import { fadeUp, stagger } from '../lib/motion';
 import { cx, firstName } from '../lib/utils';
 import { BackButton, Screen } from '../components/Screen';
 import { PlanRow } from '../components/PlanCards';
+import { Avatar } from '../components/ui';
 import { ACTIVITY_ICONS } from '../components/icons';
 import { NotFound } from './PlanDetails';
 import { PersonVote, Standing } from '../components/PeopleStanding';
@@ -72,6 +73,28 @@ export default function PersonProfile() {
   const { state, sendFriendRequest, acceptFriend, block, unblock, openDirectChat } = useStore();
   const base = getPerson(state, id);
   const person = personDetails(id);
+  if (base?.remote) {
+    const theirPlans = Object.values(state.plans).filter((p) => p.hostId === id && p.status === 'upcoming');
+    return (
+      <Screen header={<div className="pp-topbar"><BackButton /></div>}>
+        <div className="card card-pad t-center mt-16" style={{ display: 'grid', justifyItems: 'center', gap: 6 }}>
+          <Avatar person={base} size={84} />
+          <h1 className="t-h2 mt-8">{base.name}</h1>
+          <p className="t-sub">{base.area ? `${base.area} · Fryyday member` : 'Fryyday member'}</p>
+        </div>
+        {theirPlans.length > 0 && (
+          <>
+            <h3 className="pp-h mt-20">Hosting</h3>
+            <div className="col gap-10 mt-8">
+              {theirPlans.map((p) => (
+                <PlanRow key={p.id} plan={p} />
+              ))}
+            </div>
+          </>
+        )}
+      </Screen>
+    );
+  }
   if (!person || !base || base.name === 'Member') return <NotFound what="profile" />;
   const friend = state.friends.includes(id);
   const sent = state.sentFriendRequests.includes(id);

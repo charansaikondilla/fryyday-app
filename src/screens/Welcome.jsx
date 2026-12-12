@@ -2,7 +2,9 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Coffee, Sparkles } from 'lucide-react';
 import { setupPath, useStore } from '../context/StoreContext';
 import { useStatusTone } from '../context/FrameContext';
+import { IMG } from '../data/images';
 import { useNav } from '../lib/nav';
+import InstallApp from '../components/InstallApp';
 import { EASE } from '../lib/motion';
 import Logo from '../components/Logo';
 import { Img } from '../components/ui';
@@ -38,7 +40,7 @@ export default function Welcome() {
           animate={{ scale: 1.04 }}
           transition={{ duration: 6, ease: 'easeOut' }}
         >
-          <Img emoji="🙌" style={{ position: 'absolute', inset: 0 }} />
+          <Img src={IMG['welcome-hero']} alt="Friends high-fiving over coffee" emoji="🙌" eager style={{ position: 'absolute', inset: 0 }} />
         </motion.div>
         <div className="welcome-hero-shade" />
         <motion.span
@@ -119,6 +121,7 @@ export default function Welcome() {
               </p>
             </>
           )}
+          <InstallApp className="text-link welcome-install" label="Install Fryyday as an app" size={16} />
         </motion.div>
       </div>
     </div>
